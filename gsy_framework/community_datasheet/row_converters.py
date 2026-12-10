@@ -1,9 +1,10 @@
 # pylint: disable=invalid-name
 import logging
+import math
 import re
 import uuid
 from datetime import datetime, timedelta
-from typing import Dict, Tuple, List
+from typing import Dict, List, Optional, Tuple
 
 import pendulum
 
@@ -345,12 +346,13 @@ class PVRowConverter(AssetsRowConverter):
         PVSheetHeader.TILT.value,
         PVSheetHeader.AZIMUTH.value,
         PVSheetHeader.DATASTREAM_ID.value,
+        PVSheetHeader.CAPITAL_COST_PER_KWP.value,
     )
 
     @classmethod
     def convert(cls, row: Dict) -> Dict:
         cls._validate_row(row)
-        return {
+        pv = {
             "name": row[PVSheetHeader.PV_NAME.value],
             "type": "PV",
             "uuid": str(uuid.uuid4()),
@@ -360,6 +362,29 @@ class PVRowConverter(AssetsRowConverter):
             "tilt": row[PVSheetHeader.TILT.value],
             "azimuth": row[PVSheetHeader.AZIMUTH.value],
         }
+        capital_cost = cls._capital_cost_per_kwp(row)
+        if capital_cost is not None:
+            pv["capital_cost_per_kwp"] = capital_cost
+        return pv
+
+    @staticmethod
+    def _capital_cost_per_kwp(row: Dict) -> Optional[float]:
+        value = row.get(PVSheetHeader.CAPITAL_COST_PER_KWP.value)
+        if value in NULL_VALUES:
+            return None
+        try:
+            capital_cost = float(value)
+        except (TypeError, ValueError) as ex:
+            raise CommunityDatasheetException(
+                f'Capital cost per kWp of PV "{row[PVSheetHeader.PV_NAME.value]}" '
+                f"should be a number. Found: {value}."
+            ) from ex
+        if not math.isfinite(capital_cost) or capital_cost <= 0:
+            raise CommunityDatasheetException(
+                f'Capital cost per kWp of PV "{row[PVSheetHeader.PV_NAME.value]}" '
+                f"should be positive. Found: {value}."
+            )
+        return capital_cost
 
 
 class StorageRowConverter(AssetsRowConverter):
