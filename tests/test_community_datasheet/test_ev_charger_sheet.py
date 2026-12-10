@@ -6,6 +6,8 @@ from openpyxl import Workbook, load_workbook
 
 from gsy_framework.community_datasheet.community_datasheet_parser import CommunityDatasheetParser
 from gsy_framework.community_datasheet.exceptions import CommunityDatasheetException
+from gsy_framework.community_datasheet.row_converters import EVChargingSessionRowConverter
+from gsy_framework.community_datasheet.sheet_headers import EVChargingSessionsSheetHeader
 
 COORDINATES = (13.4, 52.5)
 
@@ -66,6 +68,17 @@ def _write_datasheet(
             worksheet.append(row)
     workbook.save(path)
     return path
+
+
+def _session_row(duration, optional_cell):
+    return {
+        EVChargingSessionsSheetHeader.EV_CHARGER_NAME.value: "EV 1",
+        EVChargingSessionsSheetHeader.PLUG_IN_TIME.value: "2021-08-01 08:00",
+        EVChargingSessionsSheetHeader.DURATION_MINUTES.value: duration,
+        EVChargingSessionsSheetHeader.INITIAL_SOC_PERCENT.value: optional_cell,
+        EVChargingSessionsSheetHeader.MIN_SOC_PERCENT.value: optional_cell,
+        EVChargingSessionsSheetHeader.BATTERY_CAPACITY_KWH.value: optional_cell,
+    }
 
 
 @pytest.fixture(name="parse")
@@ -287,6 +300,47 @@ class TestEVChargingSessionsSheet:
                 "battery_capacity_kWh": None,
             }
         ]
+
+    @staticmethod
+    @pytest.mark.parametrize("blank", [" ", "   "])
+    def test_session_with_blank_optional_cells_parses(parse, tmp_path, blank):
+        path = _write_datasheet(
+            tmp_path / "cds.xlsx",
+            [("Home 1", "EV 1", 11)],
+            [("Home 1", "EV 1", datetime(2021, 8, 1, 8), 60, blank, blank, blank)],
+        )
+
+        datasheet = parse(path)
+
+        assert datasheet.ev_chargers["Home 1"][0]["charging_sessions"] == [
+            {
+                "plug_in_time": "2021-08-01T08:00",
+                "duration_minutes": 60,
+                "initial_soc_percent": None,
+                "min_soc_percent": None,
+                "battery_capacity_kWh": None,
+            }
+        ]
+
+    @staticmethod
+    @pytest.mark.parametrize("blank", ["", "  ", "\t", "\xa0"])
+    def test_session_row_with_blank_optional_cells_stores_none(blank):
+        session = EVChargingSessionRowConverter.convert(_session_row(60, blank))
+
+        assert session == {
+            "ev_charger_name": "EV 1",
+            "plug_in_time": "2021-08-01T08:00",
+            "duration_minutes": 60,
+            "initial_soc_percent": None,
+            "min_soc_percent": None,
+            "battery_capacity_kWh": None,
+        }
+
+    @staticmethod
+    @pytest.mark.parametrize("blank, message", [("", "Missing values"), ("  ", "not a number")])
+    def test_session_row_with_blank_duration_is_rejected(blank, message):
+        with pytest.raises(CommunityDatasheetException, match=message):
+            EVChargingSessionRowConverter.convert(_session_row(blank, None))
 
     @staticmethod
     def test_plug_in_time_with_offset_is_converted_to_utc(parse, tmp_path):

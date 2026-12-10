@@ -436,12 +436,14 @@ class EVChargingSessionRowConverter(AssetsRowConverter):
     @classmethod
     def convert(cls, row: Dict) -> Dict:
         cls._validate_row(row)
-        numbers = {
-            key: row.get(column) for column, key in cls.SESSION_KEYS_BY_NUMBER_COLUMN.items()
-        }
+        numbers = {}
         for column, key in cls.SESSION_KEYS_BY_NUMBER_COLUMN.items():
-            if numbers[key] is not None:
-                cls._validate_number(column, numbers[key])
+            value = row.get(column)
+            if column in cls.OPTIONAL_FIELDS and cls._is_blank(value):
+                value = None
+            if value is not None:
+                cls._validate_number(column, value)
+            numbers[key] = value
         return {
             "ev_charger_name": str(
                 row[EVChargingSessionsSheetHeader.EV_CHARGER_NAME.value]
@@ -451,6 +453,10 @@ class EVChargingSessionRowConverter(AssetsRowConverter):
             ),
             **numbers,
         }
+
+    @staticmethod
+    def _is_blank(value) -> bool:
+        return isinstance(value, str) and value.strip() in NULL_VALUES
 
     @staticmethod
     def _format_plug_in_time(plug_in_time) -> str:

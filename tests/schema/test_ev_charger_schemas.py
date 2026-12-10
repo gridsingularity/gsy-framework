@@ -111,6 +111,22 @@ class TestEVChargerSchemas:
         scenario_validator(EV_CHARGER_FROM_THE_UI)
 
     @staticmethod
+    def test_scenario_schema_accepts_an_ev_charger_with_every_optional_field_empty():
+        scenario_validator(
+            {
+                **EV_CHARGER_FROM_THE_UI,
+                "grid_integration": None,
+                "maximum_power_rating_kW": None,
+                "initial_selling_rate": None,
+                "final_selling_rate": None,
+                "initial_buying_rate": None,
+                "final_buying_rate": None,
+                "fit_to_limit": None,
+                "update_interval": None,
+            }
+        )
+
+    @staticmethod
     def test_launch_scenario_accepts_an_ev_charger():
         is_valid, errors = _validate_launch_scenario_with(
             {
