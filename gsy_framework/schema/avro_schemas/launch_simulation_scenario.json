@@ -378,7 +378,7 @@
               "type": "record",
               "fields": [
                 {"name": "name", "type": "string"},
-                {"name": "type", "type": "string"},
+                {"name": "type", "type": {"type": "enum", "name": "EVChargerType", "symbols": ["EVCharger"]}},
                 {"name": "uuid", "type": "string"},
                 {"name": "allow_external_connection", "type": ["null", "boolean"]},
                 {"name": "libraryUUID", "type": ["null", "string"]},

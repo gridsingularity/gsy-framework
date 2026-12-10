@@ -1,4 +1,5 @@
 import pytest
+from jsonschema import ValidationError
 
 from gsy_framework.scenario_validators import scenario_validator
 from gsy_framework.schema.validators import AVROSchemaSerializer, get_schema_validator
@@ -127,6 +128,11 @@ class TestEVChargerSchemas:
         )
 
     @staticmethod
+    def test_scenario_schema_rejects_an_ev_charger_with_a_fractional_grid_integration():
+        with pytest.raises(ValidationError):
+            scenario_validator({**EV_CHARGER_FROM_THE_UI, "grid_integration": 0.5})
+
+    @staticmethod
     def test_launch_scenario_accepts_an_ev_charger():
         is_valid, errors = _validate_launch_scenario_with(
             {
@@ -196,3 +202,17 @@ class TestEVChargerSchemas:
 
         assert errors == ""
         assert is_valid is True
+
+    @staticmethod
+    def test_launch_scenario_rejects_a_heat_pump_without_its_temperatures():
+        is_valid, _ = _validate_launch_scenario_with(
+            {
+                "name": "Heat Pump 1",
+                "type": "HeatPump",
+                "display_type": "HeatPump",
+                "uuid": "0e8e0d6f-7cb3-4c8e-9a4a-0d2f4b1a6c11",
+                "maximum_power_rating_kW": 3,
+            }
+        )
+
+        assert is_valid is False

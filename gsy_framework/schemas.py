@@ -330,7 +330,7 @@ class ScenarioSchemas:
                     "address": {"type": ["string", "null"]},
                     "allow_external_connection": {"type": ["null", "boolean"]},
                     "geo_tag_location": {},
-                    "grid_integration": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "grid_integration": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
                     "maximum_power_rating_kW": {"anyOf": [{"type": "number"}, {"type": "null"}]},
                     "preferred_charging_power": {"anyOf": [{"type": "number"}, {"type": "null"}]},
                     "charging_efficiency": {"anyOf": [{"type": "number"}, {"type": "null"}]},
