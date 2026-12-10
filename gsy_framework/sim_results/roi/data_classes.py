@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, fields
 from enum import Enum
 from math import isfinite
 from typing import Any, Dict, List, Optional, Tuple
@@ -139,6 +139,11 @@ class RoiInputs:
         if not 0 <= self.ownership_share <= 1:
             raise ValueError(f"Ownership share must be in [0, 1], got {self.ownership_share}.")
 
+    @property
+    def benefit_share(self) -> float:
+        """Return the share that equation (6) applies to the benefit."""
+        return 1.0 if self.benefit_is_apportioned else self.ownership_share
+
 
 @dataclass(frozen=True)
 class Indicator:
@@ -206,7 +211,8 @@ class PVRoiParameters:
 
         Raises a TypeError for a key that is not a parameter.
         """
-        return cls(**{**parameters, "ownership_shares": parameters.get("ownership_shares") or {}})
+        shares = parameters.get("ownership_shares")
+        return cls(**{**parameters, "ownership_shares": {} if shares is None else shares})
 
     def serializable_dict(self) -> Dict:
         """Return a json serializable representation of the class."""
@@ -260,7 +266,7 @@ class RoiBaseline:
     def from_dict(cls, baseline: Dict) -> "RoiBaseline":
         """Build a baseline from its serializable dict.
 
-        Raises a ValueError naming every missing or wrongly typed key by its path.
+        Raises a ValueError that names each invalid key by its path.
         """
         reader = _BaselineReader()
         result = reader.baseline(baseline)
@@ -292,6 +298,7 @@ class _BaselineReader:
     def baseline(self, source: Any) -> Optional[RoiBaseline]:
         if not self._is_dict(source, "baseline"):
             return None
+        self._reject_unknown_keys(source, "", RoiBaseline)
         fingerprint = self._fingerprint(self.read(source, "", "fingerprint", (dict,)))
         area_bills = self._rates(source, "area_bills")
         supplier_rates = self._rates(source, "supplier_rates")
@@ -301,7 +308,7 @@ class _BaselineReader:
 
     def read(self, source: Dict, path: str, key: str, kinds: Tuple[type, ...]) -> Any:
         """Return source[key], or None after recording why it is missing or of the wrong type."""
-        name = f"{path}.{key}" if path else key
+        name = _key_path(path, key)
         if key not in source:
             self.errors.append(f"{name} is missing")
             return None
@@ -309,6 +316,9 @@ class _BaselineReader:
         if isinstance(value, bool) or not isinstance(value, kinds):
             expected = " or ".join("None" if kind is _NONE else kind.__name__ for kind in kinds)
             self.errors.append(f"{name} must be {expected}, got {type(value).__name__}")
+            return None
+        if isinstance(value, float) and not isfinite(value):
+            self.errors.append(f"{name} must be finite, got {value}")
             return None
         return float(value) if float in kinds and value is not None else value
 
@@ -318,10 +328,17 @@ class _BaselineReader:
         self.errors.append(f"{name} must be dict, got {type(value).__name__}")
         return False
 
+    def _reject_unknown_keys(self, source: Dict, path: str, kind: type) -> None:
+        known = {known_field.name for known_field in fields(kind)}
+        self.errors.extend(
+            f"{_key_path(path, key)} is not a known key" for key in source if key not in known
+        )
+
     def _fingerprint(self, source: Optional[Dict]) -> Optional[SimulationFingerprint]:
         if source is None:
             return None
         path = "fingerprint"
+        self._reject_unknown_keys(source, path, SimulationFingerprint)
         seed = self.read(source, path, "seed", (int, _NONE))
         start_date = self.read(source, path, "start_date", (str,))
         durations = [
@@ -351,9 +368,10 @@ class _BaselineReader:
     def _areas(self, source: Optional[Dict]) -> Dict[str, AreaFingerprint]:
         areas = {}
         for name, area in (source or {}).items():
-            path = f"fingerprint.areas.{name}"
+            path = _key_path("fingerprint.areas", name)
             if not self._is_dict(area, path):
                 continue
+            self._reject_unknown_keys(area, path, AreaFingerprint)
             areas[name] = AreaFingerprint(
                 type=self.read(area, path, "type", (str,)),
                 grid_fee_constant=self.read(area, path, "grid_fee_constant", (*_NUMBER, _NONE)),
@@ -365,10 +383,9 @@ class _BaselineReader:
         return areas
 
     def _rates(self, source: Dict, key: str) -> Dict[str, float]:
-        rates = {}
-        for name, rate in (self.read(source, "", key, (dict,)) or {}).items():
-            if isinstance(rate, bool) or not isinstance(rate, _NUMBER):
-                self.errors.append(f"{key}.{name} must be float, got {type(rate).__name__}")
-                continue
-            rates[name] = float(rate)
-        return rates
+        rates = self.read(source, "", key, (dict,)) or {}
+        return {name: self.read(rates, key, name, _NUMBER) for name in rates}
+
+
+def _key_path(path: str, key: Any) -> str:
+    return f"{path}.{key}" if path else str(key)

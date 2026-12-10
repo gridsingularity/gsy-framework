@@ -13,7 +13,8 @@ the GNU General Public License for more details.
 You should have received a copy of the GNU General Public License along with this program. If
 not, see <http://www.gnu.org/licenses/>.
 """
-from math import isclose
+from math import isclose, isfinite
+from typing import Any, List
 
 from gsy_framework.constants_limits import ConstSettings
 from gsy_framework.exceptions import GSyDeviceException
@@ -154,17 +155,39 @@ class PVValidator(BaseValidator):
                 parameters = PVRoiParameters.from_dict(parameters)
             except TypeError as ex:
                 raise GSyDeviceException({"misconfiguration": [f"roi_parameters: {ex}"]}) from ex
-        problems = [
-            f"{name} must be positive, got {getattr(parameters, name)}"
-            for name in ("capital_cost_per_kWp", "annual_generation_kWh")
-            if getattr(parameters, name) is not None and not getattr(parameters, name) > 0
-        ]
-        shares = parameters.ownership_shares
-        if shares:
-            if not all(0 < share <= 1 for share in shares.values()):
-                problems.append(f"each ownership share must be in (0, 1], got {shares}")
-            # Shares such as three thirds typed as 0.333333 must still add up to 1.
-            if not isclose(sum(shares.values()), 1, abs_tol=1e-6):
-                problems.append(f"ownership shares must add up to 1, got {shares}")
+        elif not isinstance(parameters, PVRoiParameters):
+            raise GSyDeviceException({"misconfiguration": [
+                f"roi_parameters must be a dict, got {type(parameters).__name__}"]})
+        problems = [*_number_problems(parameters), *_share_problems(parameters.ownership_shares)]
         if problems:
             raise GSyDeviceException({"misconfiguration": problems})
+
+
+def _number_problems(parameters: PVRoiParameters) -> List[str]:
+    problems = []
+    for name in ("capital_cost_per_kWp", "annual_generation_kWh"):
+        value = getattr(parameters, name)
+        if value is None:
+            continue
+        if not _is_finite_number(value):
+            problems.append(f"{name} must be a finite number, got {value!r}")
+        elif not value > 0:
+            problems.append(f"{name} must be positive, got {value}")
+    return problems
+
+
+def _share_problems(shares: Any) -> List[str]:
+    if not isinstance(shares, dict):
+        return ["ownership_shares must be a dict of member name to share"]
+    if not all(_is_finite_number(share) for share in shares.values()):
+        return [f"each ownership share must be a finite number, got {shares}"]
+    problems = []
+    if not all(0 < share <= 1 for share in shares.values()):
+        problems.append(f"each ownership share must be in (0, 1], got {shares}")
+    if shares and not isclose(sum(shares.values()), 1, abs_tol=1e-4):
+        problems.append(f"ownership shares must add up to 1, got {shares}")
+    return problems
+
+
+def _is_finite_number(value: Any) -> bool:
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and isfinite(value)

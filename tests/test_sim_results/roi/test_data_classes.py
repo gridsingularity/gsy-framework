@@ -1,4 +1,5 @@
 import json
+import re
 from copy import deepcopy
 from dataclasses import replace
 from math import inf, nan
@@ -123,10 +124,38 @@ class TestRoiBaseline:
             RoiBaseline.from_dict(baseline)
 
         # Then
-        message = str(error.value)
-        assert "fingerprint.areas.Community/House 1.settings is missing" in message
-        assert "fingerprint.seed must be int or None, got str" in message
-        assert "supplier_rates is missing" in message
+        for expected in (
+            "fingerprint.areas.Community/House 1.settings is missing",
+            "fingerprint.seed must be int or None, got str",
+            "supplier_rates is missing",
+        ):
+            assert re.search(
+                f"(^Invalid RoI baseline: |, ){re.escape(expected)}(, |\\.$)", str(error.value)
+            )
+
+    @pytest.mark.parametrize(
+        "keys, message",
+        [
+            ((), "extra is not a known key"),
+            (("fingerprint",), "fingerprint.extra is not a known key"),
+            (
+                ("fingerprint", "areas", "Community/House 1"),
+                "fingerprint.areas.Community/House 1.extra is not a known key",
+            ),
+        ],
+    )
+    def test_rejects_an_unknown_key(self, keys, message):
+        # Given
+        baseline = deepcopy(BASELINE)
+        section = baseline
+        for key in keys:
+            section = section[key]
+        section["extra"] = 1
+
+        # Then
+        with pytest.raises(ValueError, match=f"^Invalid RoI baseline: {re.escape(message)}\\.$"):
+            # When
+            RoiBaseline.from_dict(baseline)
 
     def test_rejects_an_unknown_random_order(self):
         # Given
@@ -135,6 +164,66 @@ class TestRoiBaseline:
 
         # Then
         with pytest.raises(ValueError, match="fingerprint.random_order must be one of"):
+            # When
+            RoiBaseline.from_dict(baseline)
+
+    def test_rejects_a_boolean_where_a_number_is_due(self):
+        # Given
+        baseline = deepcopy(BASELINE)
+        baseline["fingerprint"]["seed"] = True
+
+        # Then
+        with pytest.raises(ValueError, match="fingerprint.seed must be int or None, got bool"):
+            # When
+            RoiBaseline.from_dict(baseline)
+
+    def test_rejects_a_rate_that_is_not_a_number(self):
+        # Given
+        baseline = deepcopy(BASELINE)
+        baseline["supplier_rates"]["2026-06-01T00:00"] = "0.3"
+
+        # Then
+        with pytest.raises(
+            ValueError, match="supplier_rates.2026-06-01T00:00 must be int or float, got str"
+        ):
+            # When
+            RoiBaseline.from_dict(baseline)
+
+    def test_accepts_a_seed_too_large_for_a_float(self):
+        # Given
+        baseline = deepcopy(BASELINE)
+        baseline["fingerprint"]["seed"] = 10**400
+
+        # When
+        restored = RoiBaseline.from_dict(baseline)
+
+        # Then
+        assert restored.fingerprint.seed == 10**400
+
+    @pytest.mark.parametrize(
+        "section, key, value, message",
+        [
+            (
+                "area_bills",
+                "Community/House 1",
+                nan,
+                "area_bills.Community/House 1 must be finite",
+            ),
+            (
+                "fingerprint",
+                "sim_duration_seconds",
+                inf,
+                "fingerprint.sim_duration_seconds must be finite",
+            ),
+        ],
+    )
+    def test_rejects_a_non_finite_number(self, section, key, value, message):
+        # Given
+        baseline = deepcopy(BASELINE)
+        baseline[section][key] = value
+
+        # Then
+        with pytest.raises(ValueError, match=message):
             # When
             RoiBaseline.from_dict(baseline)
 
@@ -153,7 +242,7 @@ class TestPVRoiParameters:
         assert restored == parameters
 
     def test_missing_shares_mean_a_single_owner(self):
-        # When
+        # Given / When
         parameters = PVRoiParameters.from_dict({"capital_cost_per_kWp": 1300})
 
         # Then

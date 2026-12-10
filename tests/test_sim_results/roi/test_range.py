@@ -1,3 +1,5 @@
+from dataclasses import replace
+
 import pytest
 
 from gsy_framework.sim_results.roi.appraisal import calculate_roi
@@ -40,7 +42,7 @@ class TestCalculateRange:
             EU_2026_1_RANGE,
             OWN_CONSUMPTION_KWH,
             sold_kWh,
-            index=1,
+            case="high",
         )
 
         # Then
@@ -49,3 +51,33 @@ class TestCalculateRange:
             reference_inputs.avoided_purchase + sold_kWh * avoided_rate
         )
         assert high_inputs.sales_revenue == pytest.approx(0.0, abs=1e-12)
+
+    def test_nothing_sold_values_moved_energy_at_zero(
+        self, reference_inputs, reference_parameters
+    ):
+        # Given
+        inputs = replace(reference_inputs, sales_revenue=0.0)
+
+        # When
+        low_inputs, _ = _case_inputs(
+            inputs, reference_parameters, EU_2026_1_RANGE, OWN_CONSUMPTION_KWH, 0.0, case="low"
+        )
+        high_inputs, _ = _case_inputs(
+            inputs, reference_parameters, EU_2026_1_RANGE, OWN_CONSUMPTION_KWH, 0.0, case="high"
+        )
+
+        # Then
+        assert low_inputs.avoided_purchase == pytest.approx(0.75 * inputs.avoided_purchase)
+        assert low_inputs.sales_revenue == 0.0
+        assert high_inputs.avoided_purchase == inputs.avoided_purchase
+        assert high_inputs.sales_revenue == 0.0
+
+    def test_cases_name_their_own_parameters(self, reference_inputs, reference_parameters):
+        # Given / When
+        cases = calculate_range(
+            reference_inputs, reference_parameters, EU_2026_1_RANGE, OWN_CONSUMPTION_KWH, SOLD_KWH
+        )
+
+        # Then
+        assert cases["low"].parameter_set_version == "EU-2026.1/low"
+        assert cases["high"].parameter_set_version == "EU-2026.1/high"

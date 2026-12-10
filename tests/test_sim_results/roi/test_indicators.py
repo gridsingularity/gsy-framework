@@ -160,6 +160,19 @@ class TestCalculateRoiGuards:
             assert indicator.suppressed is SuppressionCause.NON_POSITIVE_BENEFIT
         assert result.npv.value is not None
 
+    def test_apportioned_benefit_of_a_zero_share_is_not_suppressed(
+        self, reference_inputs, reference_parameters
+    ):
+        # Given
+        inputs = replace(reference_inputs, ownership_share=0.0, benefit_is_apportioned=True)
+
+        # When
+        result = calculate_roi(inputs, reference_parameters)
+
+        # Then
+        assert result.payback_years.suppressed is not SuppressionCause.NON_POSITIVE_BENEFIT
+        assert result.payback_years.value == pytest.approx(0.0)
+
     @pytest.mark.parametrize(
         "changes, cause",
         [

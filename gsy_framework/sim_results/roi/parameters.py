@@ -29,8 +29,8 @@ OBSERVED_INPUTS = ("ledger_flows", "generation", "self_consumption_ratio")
 # the EU-2026.1 default the reference model uses when the user gives none.
 DEFAULT_CAPITAL_COST_PER_KWP = 1300
 
-# Self-consumption, retail escalation and capital cost are the Sensitivity levers of the reference
-# model (Inputs!B53:D55), with capital cost expressed relative to 1300 EUR/kWp. Degradation spans
+# Self-consumption, retail escalation and capital cost are the Sensitivity levers of the D7.3
+# reference model, with capital cost expressed relative to 1300 EUR/kWp. Degradation spans
 # the 0.4%/year premium warranty and the 1.0%/year recent median in D7.3 Table 1.
 EU_2026_1_RANGE = RangeLevers(
     self_consumption_multiplier=(0.75, 1.25),

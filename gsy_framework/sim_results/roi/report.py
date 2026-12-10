@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Dict, List, Optional
 
 from gsy_framework.sim_results.roi.data_classes import (
@@ -40,26 +40,15 @@ class RoiBasis:
 
     def serializable_dict(self) -> Dict:
         """Return a json serializable representation of the class."""
-        basis = {
-            "baseline_method": self.baseline_method.value,
-            "allocation_basis": self.allocation_basis.value,
-            "price_basis": self.price_basis.value,
-            "window_start": self.window_start,
-            "window_days": self.window_days,
-            "window_is_metered": self.window_is_metered,
-            "ownership_share": self.ownership_share,
-            "capacity_kWp": self.capacity_kWp,
-            "capital_cost_per_kWp": self.capital_cost_per_kWp,
-            "annual_generation_kWh": self.annual_generation_kWh,
-            "asset_name": self.asset_name,
-            "owner_name": self.owner_name,
-            "last_realised_year": self.last_realised_year,
-            "inputs_observed": list(self.inputs_observed),
-            "inputs_assumed": list(self.inputs_assumed),
-            "flags": sorted(flag.value for flag in self.flags),
-        }
-        if self.member_name is not None:
-            basis.update({"member_name": self.member_name, "member_path": self.member_path})
+        basis = asdict(self)
+        basis.update(
+            baseline_method=self.baseline_method.value,
+            allocation_basis=self.allocation_basis.value,
+            price_basis=self.price_basis.value,
+            flags=sorted(flag.value for flag in self.flags),
+        )
+        if self.member_name is None:
+            del basis["member_name"], basis["member_path"]
         return basis
 
 

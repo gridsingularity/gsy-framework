@@ -76,8 +76,11 @@ class TestPVRoiReport:
         assert report["members"]["House 1"]["basis"]["ownership_share"] == 0.6
 
 
-def test_a_failed_report_names_the_error():
-    assert FailedPVRoiReport("boom").serializable_dict() == {
-        "unavailable": "calculation_failed",
-        "error": "boom",
-    }
+class TestFailedPVRoiReport:
+
+    def test_names_the_error(self):
+        # Given / When
+        serialized = FailedPVRoiReport("boom").serializable_dict()
+
+        # Then
+        assert serialized == {"unavailable": "calculation_failed", "error": "boom"}

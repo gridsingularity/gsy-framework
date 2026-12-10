@@ -19,16 +19,12 @@ def calculate_range(
     own_consumption_kWh: float,
     sold_kWh: float,
 ) -> Dict[str, RoiResult]:
-    """Return the low and high cases of the reported range.
-
-    Scaling self-consumption moves energy between own use and sales, each valued at its average
-    rate over the window. The high case can move at most the energy that was actually sold.
-    """
+    """Return the low and high cases of the reported range."""
     return {
         case: calculate_roi(
-            *_case_inputs(inputs, parameters, levers, own_consumption_kWh, sold_kWh, index)
+            *_case_inputs(inputs, parameters, levers, own_consumption_kWh, sold_kWh, case)
         )
-        for case, index in CASES.items()
+        for case in CASES
     }
 
 
@@ -38,10 +34,18 @@ def _case_inputs(
     levers: RangeLevers,
     own_consumption_kWh: float,
     sold_kWh: float,
-    index: int,
+    case: str,
 ) -> Tuple[RoiInputs, RoiParameterSet]:
-    shifted_kWh = own_consumption_kWh * (levers.self_consumption_multiplier[index] - 1)
-    shifted_kWh = min(shifted_kWh, sold_kWh)
+    """Return the inputs and parameters of one case of the range.
+
+    Scaling self-consumption moves energy between own use and sales, each valued at its average
+    rate over the window. The high case can move at most the energy that was actually sold. With
+    nothing sold there is no sale rate, so energy moved into sales earns nothing.
+    """
+    index = CASES[case]
+    shifted_kWh = min(
+        own_consumption_kWh * (levers.self_consumption_multiplier[index] - 1), sold_kWh
+    )
     avoided_rate = inputs.avoided_purchase / own_consumption_kWh if own_consumption_kWh else 0.0
     sale_rate = inputs.sales_revenue / sold_kWh if sold_kWh else 0.0
     case_inputs = replace(
@@ -52,6 +56,7 @@ def _case_inputs(
     )
     case_parameters = replace(
         parameters,
+        version_id=f"{parameters.version_id}/{case}",
         retail_escalation_rate=levers.retail_escalation_rate[index],
         degradation_rate=levers.degradation_rate[index],
     )
