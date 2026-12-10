@@ -5,6 +5,39 @@ from gsy_framework.schema.validators import AVROSchemaSerializer, get_schema_val
 
 EV_CHARGER_UUID = "2afdc8ea-25d5-49d8-b8cd-bebac604b0c6"
 
+EV_CHARGER_FROM_THE_UI = {
+    "name": "EV 1",
+    "type": "EVCharger",
+    "uuid": EV_CHARGER_UUID,
+    "allow_external_connection": False,
+    "libraryUUID": None,
+    "address": None,
+    "geo_tag_location": [13.4, 52.5],
+    "grid_integration": 0,
+    "maximum_power_rating_kW": 11,
+    "preferred_charging_power": None,
+    "charging_efficiency": None,
+    "charging_sessions": None,
+    "initial_selling_rate": 30,
+    "final_selling_rate": 25.1,
+    "initial_buying_rate": 0,
+    "final_buying_rate": 24.9,
+    "fit_to_limit": True,
+    "energy_rate_increase_per_update": None,
+    "energy_rate_decrease_per_update": None,
+    "update_interval": 1,
+}
+
+
+def _validate_launch_scenario_with(child):
+    scenario = {
+        "name": "Home 1",
+        "uuid": "bd867ebb-f3c8-4d8d-926a-a4181fa86c3a",
+        "tags": None,
+        "children": [child],
+    }
+    return get_schema_validator("launch_simulation_scenario").validate(scenario)
+
 
 class TestEVChargerSchemas:
 
@@ -74,33 +107,76 @@ class TestEVChargerSchemas:
         )
 
     @staticmethod
-    def test_launch_scenario_accepts_an_ev_charger():
-        scenario = {
-            "name": "Home 1",
-            "uuid": "bd867ebb-f3c8-4d8d-926a-a4181fa86c3a",
-            "tags": None,
-            "children": [
-                {
-                    "name": "EV 1",
-                    "type": "EVCharger",
-                    "display_type": "EVCharger",
-                    "uuid": EV_CHARGER_UUID,
-                    "geo_tag_location": [13.4, 52.5],
-                    "maximum_power_rating_kW": 11,
-                    "charging_sessions": [
-                        {
-                            "plug_in_time": "2021-08-01T08:00",
-                            "duration_minutes": 120,
-                            "initial_soc_percent": None,
-                            "min_soc_percent": None,
-                            "battery_capacity_kWh": None,
-                        }
-                    ],
-                }
-            ],
-        }
+    def test_scenario_schema_accepts_an_ev_charger_from_the_ui():
+        scenario_validator(EV_CHARGER_FROM_THE_UI)
 
-        is_valid, errors = get_schema_validator("launch_simulation_scenario").validate(scenario)
+    @staticmethod
+    def test_launch_scenario_accepts_an_ev_charger():
+        is_valid, errors = _validate_launch_scenario_with(
+            {
+                "name": "EV 1",
+                "type": "EVCharger",
+                "display_type": "EVCharger",
+                "uuid": EV_CHARGER_UUID,
+                "geo_tag_location": [13.4, 52.5],
+                "maximum_power_rating_kW": 11,
+                "charging_sessions": [
+                    {
+                        "plug_in_time": "2021-08-01T08:00",
+                        "duration_minutes": 120,
+                        "initial_soc_percent": None,
+                        "min_soc_percent": None,
+                        "battery_capacity_kWh": None,
+                    }
+                ],
+            }
+        )
+
+        assert errors == ""
+        assert is_valid is True
+
+    @staticmethod
+    def test_launch_scenario_accepts_an_ev_charger_from_the_ui():
+        is_valid, errors = _validate_launch_scenario_with(
+            {**EV_CHARGER_FROM_THE_UI, "display_type": "EVCharger"}
+        )
+
+        assert errors == ""
+        assert is_valid is True
+
+    @staticmethod
+    def test_launch_scenario_accepts_an_ev_charger_without_charging_sessions():
+        is_valid, errors = _validate_launch_scenario_with(
+            {
+                "name": "EV 1",
+                "type": "EVCharger",
+                "display_type": "EVCharger",
+                "uuid": EV_CHARGER_UUID,
+                "geo_tag_location": [13.4, 52.5],
+                "allow_external_connection": None,
+                "maximum_power_rating_kW": 11,
+            }
+        )
+
+        assert errors == ""
+        assert is_valid is True
+
+    @staticmethod
+    def test_launch_scenario_still_accepts_a_heat_pump():
+        is_valid, errors = _validate_launch_scenario_with(
+            {
+                "name": "Heat Pump 1",
+                "type": "HeatPump",
+                "display_type": "HeatPump",
+                "uuid": "0e8e0d6f-7cb3-4c8e-9a4a-0d2f4b1a6c11",
+                "maximum_power_rating_kW": 3,
+                "min_temp_C": 50,
+                "max_temp_C": 60,
+                "initial_temp_C": 55,
+                "tank_volume_l": 500,
+                "source_type": 0,
+            }
+        )
 
         assert errors == ""
         assert is_valid is True
