@@ -82,10 +82,18 @@ class PVRoiReport:
 
 @dataclass(frozen=True)
 class FailedPVRoiReport:
-    """RoI result of a PV whose appraisal raised, with the error it raised."""
+    """RoI result of a PV whose appraisal raised, with the error it raised.
+
+    window_days is the simulated span the appraisal would have covered, so that a reader can file
+    the failure under its own day.
+    """
 
     error: str
+    window_days: Optional[float] = None
 
     def serializable_dict(self) -> Dict:
         """Return a json serializable representation of the class."""
-        return {"unavailable": SuppressionCause.CALCULATION_FAILED.value, "error": self.error}
+        report = {"unavailable": SuppressionCause.CALCULATION_FAILED.value, "error": self.error}
+        if self.window_days is not None:
+            report["window_days"] = self.window_days
+        return report

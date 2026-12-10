@@ -84,3 +84,14 @@ class TestFailedPVRoiReport:
 
         # Then
         assert serialized == {"unavailable": "calculation_failed", "error": "boom"}
+
+    def test_carries_the_window_it_would_have_covered(self):
+        # When
+        serialized = FailedPVRoiReport("boom", window_days=3.5).serializable_dict()
+
+        # Then
+        assert serialized == {
+            "unavailable": "calculation_failed",
+            "error": "boom",
+            "window_days": 3.5,
+        }
