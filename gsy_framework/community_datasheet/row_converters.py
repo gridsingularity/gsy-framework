@@ -22,10 +22,12 @@ from gsy_framework.community_datasheet.sheet_headers import (
     PVSheetHeader,
     StorageSheetHeader,
     HeatPumpSheetHeader,
+    EVChargerSheetHeader,
+    EVChargingSessionsSheetHeader,
     CommunityMembersSheetHeaderOptional,
     CommunityMembersSheetHeader,
 )
-from gsy_framework.constants_limits import ConstSettings
+from gsy_framework.constants_limits import ConstSettings, DATE_TIME_FORMAT, TIME_ZONE
 from gsy_framework.utils import use_default_if_null, convert_string_to_boolean
 from gsy_framework.enums import CoefficientAlgorithm
 
@@ -322,6 +324,11 @@ class AssetsRowConverter:
                 )
             )
 
+    @staticmethod
+    def _validate_number(column: str, value) -> None:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise CommunityDatasheetException(f'The "{column}" value "{value}" is not a number.')
+
 
 class LoadRowConverter(AssetsRowConverter):
     """Convert from the excel row to a grid representation of a Load asset."""
@@ -415,6 +422,81 @@ class HeatPumpRowConverter(AssetsRowConverter):
             "type": "ScmHeatPump",
             "uuid": str(uuid.uuid4()),
         }
+
+
+class EVChargerRowConverter(AssetsRowConverter):
+
+    @classmethod
+    def convert(cls, row: Dict) -> Dict:
+        cls._validate_row(row)
+        maximum_power_rating = row[EVChargerSheetHeader.MAXIMUM_POWER_RATING_KW.value]
+        cls._validate_number(
+            EVChargerSheetHeader.MAXIMUM_POWER_RATING_KW.value, maximum_power_rating
+        )
+        return {
+            "name": str(row[EVChargerSheetHeader.EV_CHARGER_NAME.value]).strip(),
+            "type": "EVCharger",
+            "uuid": str(uuid.uuid4()),
+            "maximum_power_rating_kW": maximum_power_rating,
+            "charging_sessions": [],
+        }
+
+
+class EVChargingSessionRowConverter(AssetsRowConverter):
+    """Convert from the excel row to a charging session of the EV charger it names."""
+
+    OPTIONAL_FIELDS = (
+        EVChargingSessionsSheetHeader.INITIAL_SOC_PERCENT.value,
+        EVChargingSessionsSheetHeader.MIN_SOC_PERCENT.value,
+        EVChargingSessionsSheetHeader.BATTERY_CAPACITY_KWH.value,
+    )
+
+    SESSION_KEYS_BY_NUMBER_COLUMN = {
+        EVChargingSessionsSheetHeader.DURATION_MINUTES.value: "duration_minutes",
+        EVChargingSessionsSheetHeader.INITIAL_SOC_PERCENT.value: "initial_soc_percent",
+        EVChargingSessionsSheetHeader.MIN_SOC_PERCENT.value: "min_soc_percent",
+        EVChargingSessionsSheetHeader.BATTERY_CAPACITY_KWH.value: "battery_capacity_kWh",
+    }
+
+    @classmethod
+    def convert(cls, row: Dict) -> Dict:
+        cls._validate_row(row)
+        numbers = {}
+        for column, key in cls.SESSION_KEYS_BY_NUMBER_COLUMN.items():
+            value = row.get(column)
+            if column in cls.OPTIONAL_FIELDS and cls._is_blank(value):
+                value = None
+            if value is not None:
+                cls._validate_number(column, value)
+            numbers[key] = value
+        return {
+            "ev_charger_name": str(
+                row[EVChargingSessionsSheetHeader.EV_CHARGER_NAME.value]
+            ).strip(),
+            "plug_in_time": cls._format_plug_in_time(
+                row[EVChargingSessionsSheetHeader.PLUG_IN_TIME.value]
+            ),
+            **numbers,
+        }
+
+    @staticmethod
+    def _is_blank(value) -> bool:
+        return isinstance(value, str) and value.strip() in NULL_VALUES
+
+    @staticmethod
+    def _format_plug_in_time(plug_in_time) -> str:
+        error = CommunityDatasheetException(
+            f'Plug-in time "{plug_in_time}" is not a date and time.'
+        )
+        if str(plug_in_time) == "now":
+            raise error
+        try:
+            parsed = pendulum.parse(str(plug_in_time), exact=True)
+        except ValueError as ex:
+            raise error from ex
+        if not isinstance(parsed, pendulum.DateTime):
+            raise error
+        return parsed.in_timezone(TIME_ZONE).format(DATE_TIME_FORMAT)
 
 
 class AssetCoordinatesBuilder:

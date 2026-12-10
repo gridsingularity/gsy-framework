@@ -75,6 +75,7 @@ class ScenarioSchemas:
                                         {"$ref": "#/definitions/wind_turbine"},
                                         {"$ref": "#/definitions/heat_pump"},
                                         {"$ref": "#/definitions/scm_heat_pump"},
+                                        {"$ref": "#/definitions/ev_charger"},
                                     ]
                                 },
                                 "default": [],
@@ -319,6 +320,37 @@ class ScenarioSchemas:
                     "consumption_profile_uuid": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 },
             },
+            "ev_charger": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "type": {"enum": ["EVCharger"]},
+                    "uuid": {"type": "string"},
+                    "libraryUUID": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                    "address": {"type": ["string", "null"]},
+                    "allow_external_connection": {"type": ["null", "boolean"]},
+                    "geo_tag_location": {},
+                    "grid_integration": {"anyOf": [{"type": "integer"}, {"type": "null"}]},
+                    "maximum_power_rating_kW": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "preferred_charging_power": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "charging_efficiency": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "charging_sessions": {
+                        "anyOf": [{"type": "array", "items": {"type": "object"}}, {"type": "null"}]
+                    },
+                    "initial_selling_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "final_selling_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "initial_buying_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "final_buying_rate": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "fit_to_limit": {"anyOf": [{"type": "boolean"}, {"type": "null"}]},
+                    "energy_rate_increase_per_update": {
+                        "anyOf": [{"type": "number"}, {"type": "null"}]
+                    },
+                    "energy_rate_decrease_per_update": {
+                        "anyOf": [{"type": "number"}, {"type": "null"}]
+                    },
+                    "update_interval": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                },
+            },
             "scm_storage": {
                 "type": "object",
                 "properties": {
@@ -357,6 +389,7 @@ class ScenarioSchemas:
             {"$ref": "#/definitions/wind_turbine"},
             {"$ref": "#/definitions/heat_pump"},
             {"$ref": "#/definitions/scm_heat_pump"},
+            {"$ref": "#/definitions/ev_charger"},
         ],
         "unevaluatedProperties": False,
     }

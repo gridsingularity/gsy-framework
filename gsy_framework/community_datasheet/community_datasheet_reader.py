@@ -20,6 +20,8 @@ from gsy_framework.community_datasheet.sheet_parsers import (
     PVSheetParser,
     StorageSheetParser,
     HeatPumpSheetParser,
+    EVChargerSheetParser,
+    EVChargingSessionsSheetParser,
     AdvancedSettingsSheetParser,
 )
 
@@ -39,6 +41,8 @@ class CommunityDatasheet:
     heatpumps: Dict[str, List]  # Map member names to their heat pumps
     profiles: Dict
     grid: Dict = field(default_factory=dict)
+    ev_chargers: Dict[str, List] = field(default_factory=dict)
+    ev_charging_sessions: Dict[str, List] = field(default_factory=dict)
 
     def as_json(self) -> str:
         """Return the JSON representation of the datasheet."""
@@ -65,8 +69,11 @@ class CommunityDatasheet:
 
     @property
     def heatpump_assets(self) -> List:
-        """Return a list of the storage assets defined in the datasheet."""
         return [asset for member_assets in self.heatpumps.values() for asset in member_assets]
+
+    @property
+    def ev_charger_assets(self) -> List:
+        return [asset for member_assets in self.ev_chargers.values() for asset in member_assets]
 
     @property
     def all_assets(self) -> List:
@@ -78,6 +85,7 @@ class CommunityDatasheet:
                 self.pv_assets,
                 self.storage_assets,
                 self.heatpump_assets,
+                self.ev_charger_assets,
             )
             for asset in assets_group
         ]
@@ -97,16 +105,16 @@ class CommunityDatasheet:
         """
         assets_by_member = {member_name: [] for member_name in self.members}
         asset_items = [
-            assets.items() for assets in (self.loads, self.pvs, self.storages, self.heatpumps)
+            assets.items()
+            for assets in (self.loads, self.pvs, self.storages, self.heatpumps, self.ev_chargers)
         ]
         for member_name, assets in chain.from_iterable(asset_items):
+            if member_name not in assets_by_member:
+                raise CommunityDatasheetException(
+                    f'Member "{member_name}" was defined in one of the asset sheets '
+                    'but not in the "Community Members" sheet.'
+                )
             assets_by_member[member_name].extend(assets)
-
-        if any((missing := member) not in self.members for member in assets_by_member):
-            raise CommunityDatasheetException(
-                f'Member "{missing}" was defined in one of the asset sheets'  # noqa: F821
-                'but not in the "Community Members" sheet.'
-            )
 
         return assets_by_member
 
@@ -124,6 +132,7 @@ class CommunityDatasheetReader:
         "Heat Pump",
         "Profiles",
     }
+    OPTIONAL_SHEETNAMES = {"EV Charger", "EV Charging Sessions"}
 
     @classmethod
     def read(cls, filename: Union[str, pathlib.Path, IO]) -> Dict:
@@ -155,14 +164,20 @@ class CommunityDatasheetReader:
     @classmethod
     def _validate_sheetnames(cls, workbook) -> None:
         current_sheetnames = set(workbook.sheetnames)
-        if not current_sheetnames == cls.SHEETNAMES:
+        if not cls.SHEETNAMES <= current_sheetnames <= cls.SHEETNAMES | cls.OPTIONAL_SHEETNAMES:
             raise CommunityDatasheetException(
-                f"The datasheet should contain the following sheets: {cls.SHEETNAMES}."
-                f"Found: {current_sheetnames}."
+                f"The datasheet should contain the following sheets: {cls.SHEETNAMES}, "
+                f"and optionally: {cls.OPTIONAL_SHEETNAMES}. Found: {current_sheetnames}."
             )
 
     @staticmethod
-    def _parse_sheets(workbook) -> CommunityDatasheet:
+    def _parse_optional_sheet(workbook, sheetname: str, parser_class) -> Dict:
+        if sheetname not in workbook.sheetnames:
+            return {}
+        return parser_class(workbook[sheetname]).parse()
+
+    @classmethod
+    def _parse_sheets(cls, workbook) -> CommunityDatasheet:
         return CommunityDatasheet(
             settings=GeneralSettingsSheetParser(workbook["General settings"]).parse(),
             advanced_settings=AdvancedSettingsSheetParser(workbook["Advanced settings"]).parse(),
@@ -172,4 +187,8 @@ class CommunityDatasheetReader:
             storages=StorageSheetParser(workbook["Storage"]).parse(),
             heatpumps=HeatPumpSheetParser(workbook["Heat Pump"]).parse(),
             profiles=ProfileSheetParser(workbook["Profiles"]).parse(),
+            ev_chargers=cls._parse_optional_sheet(workbook, "EV Charger", EVChargerSheetParser),
+            ev_charging_sessions=cls._parse_optional_sheet(
+                workbook, "EV Charging Sessions", EVChargingSessionsSheetParser
+            ),
         )

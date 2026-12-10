@@ -325,6 +325,41 @@
           "type": "float"
         }
       ]
+    },
+    {
+      "type": "record",
+      "name": "EVCharger",
+      "fields": [
+        {
+          "name": "status",
+          "type": "string"
+        },
+        {
+          "name": "active_sessions_count",
+          "type": ["null", "int"],
+          "default": null
+        },
+        {
+          "name": "total_stored_energy_kWh",
+          "type": ["null", "float"],
+          "default": null
+        },
+        {
+          "name": "min_soc_%",
+          "type": ["null", "float"],
+          "default": null
+        },
+        {
+          "name": "max_soc_%",
+          "type": ["null", "float"],
+          "default": null
+        },
+        {
+          "name": "energy_to_buy_kWh",
+          "type": ["null", "float"],
+          "default": null
+        }
+      ]
     }
   ]
 }

@@ -53,6 +53,22 @@ class HeatPumpSheetHeader(SheetHeader):
     DATASTREAM_ID = "Datastream ID"
 
 
+class EVChargerSheetHeader(SheetHeader):
+    MEMBER_NAME = "Member name"
+    EV_CHARGER_NAME = "EV charger name"
+    MAXIMUM_POWER_RATING_KW = "Maximum power rating [kW]"
+
+
+class EVChargingSessionsSheetHeader(SheetHeader):
+    MEMBER_NAME = "Member name"
+    EV_CHARGER_NAME = "EV charger name"
+    PLUG_IN_TIME = "Plug-in time"
+    DURATION_MINUTES = "Duration [min]"
+    INITIAL_SOC_PERCENT = "Initial SoC [%]"
+    MIN_SOC_PERCENT = "Minimum SoC [%]"
+    BATTERY_CAPACITY_KWH = "Battery capacity [kWh]"
+
+
 class CommunityMembersSheetHeader(SheetHeader):
     """Class defining the header columns of the Storage Sheet."""
 
