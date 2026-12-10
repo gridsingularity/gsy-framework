@@ -15,6 +15,8 @@ from gsy_framework.community_datasheet.row_converters import (
     PVRowConverter,
     StorageRowConverter,
     HeatPumpRowConverter,
+    EVChargerRowConverter,
+    EVChargingSessionRowConverter,
     AdvancedSettingsRowConverter,
 )
 from gsy_framework.community_datasheet.sheet_headers import (
@@ -24,6 +26,8 @@ from gsy_framework.community_datasheet.sheet_headers import (
     PVSheetHeader,
     StorageSheetHeader,
     HeatPumpSheetHeader,
+    EVChargerSheetHeader,
+    EVChargingSessionsSheetHeader,
 )
 from gsy_framework.constants_limits import DATE_TIME_FORMAT
 
@@ -172,8 +176,8 @@ class SheetParser(SheetParserInterface):
             for mandatory_column_name in self._mandatory_column_names
         ):
             raise CommunityDatasheetException(
-                """Could not find expected headers: {self._mandatory_column_names}.
-                Found: {self._header}."""
+                f"Could not find expected headers: {self._mandatory_column_names}. "
+                f"Found: {self._header}."
             )
 
 
@@ -243,6 +247,16 @@ class HeatPumpSheetParser(SheetParser):
 
     EXPECTED_HEADER = HeatPumpSheetHeader.values()
     ROW_CONVERTER_CLASS = HeatPumpRowConverter
+
+
+class EVChargerSheetParser(SheetParser):
+    EXPECTED_HEADER = EVChargerSheetHeader.values()
+    ROW_CONVERTER_CLASS = EVChargerRowConverter
+
+
+class EVChargingSessionsSheetParser(SheetParser):
+    EXPECTED_HEADER = EVChargingSessionsSheetHeader.values()
+    ROW_CONVERTER_CLASS = EVChargingSessionRowConverter
 
 
 class ProfileSheetParser(SheetParser):

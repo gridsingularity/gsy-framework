@@ -75,6 +75,7 @@ class ScenarioSchemas:
                                         {"$ref": "#/definitions/wind_turbine"},
                                         {"$ref": "#/definitions/heat_pump"},
                                         {"$ref": "#/definitions/scm_heat_pump"},
+                                        {"$ref": "#/definitions/ev_charger"},
                                     ]
                                 },
                                 "default": [],
@@ -319,6 +320,20 @@ class ScenarioSchemas:
                     "consumption_profile_uuid": {"anyOf": [{"type": "string"}, {"type": "null"}]},
                 },
             },
+            "ev_charger": {
+                "type": "object",
+                "properties": {
+                    "name": {"type": "string"},
+                    "type": {"enum": ["EVCharger"]},
+                    "uuid": {"type": "string"},
+                    "allow_external_connection": {"type": ["null", "boolean"]},
+                    "geo_tag_location": {},
+                    "maximum_power_rating_kW": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+                    "charging_sessions": {
+                        "anyOf": [{"type": "array", "items": {"type": "object"}}, {"type": "null"}]
+                    },
+                },
+            },
             "scm_storage": {
                 "type": "object",
                 "properties": {
@@ -357,6 +372,7 @@ class ScenarioSchemas:
             {"$ref": "#/definitions/wind_turbine"},
             {"$ref": "#/definitions/heat_pump"},
             {"$ref": "#/definitions/scm_heat_pump"},
+            {"$ref": "#/definitions/ev_charger"},
         ],
         "unevaluatedProperties": False,
     }

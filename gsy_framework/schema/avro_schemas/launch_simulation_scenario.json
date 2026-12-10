@@ -408,6 +408,53 @@
                 {"name": "display_type", "type":  "string"},
                 {"name": "use_market_maker_rate", "type": ["null", "boolean"]}
               ]
+            },
+            {
+              "name": "EVCharger",
+              "type": "record",
+              "fields": [
+                {"name": "name", "type": "string"},
+                {"name": "type", "type": "string"},
+                {"name": "uuid", "type": "string"},
+                {"name": "allow_external_connection", "type": ["null", "boolean"]},
+                {"name": "libraryUUID", "type": ["null", "string"]},
+                {"name": "address", "type": ["null", "string"]},
+                {"name": "geo_tag_location", "type": [
+                  "null", {
+                    "type": "array",
+                    "items":  "float"
+                  }
+                ]},
+                {"name": "grid_integration", "type": ["null", "int"]},
+                {"name": "maximum_power_rating_kW", "type": ["null", "float"]},
+                {"name": "preferred_charging_power", "type": ["null", "float"]},
+                {"name": "charging_efficiency", "type": ["null", "float"]},
+                {"name": "charging_sessions", "type": [
+                  "null", {
+                    "type": "array",
+                    "items": {
+                      "name": "EVChargingSession",
+                      "type": "record",
+                      "fields": [
+                        {"name": "plug_in_time", "type": "string"},
+                        {"name": "duration_minutes", "type": ["int", "float"]},
+                        {"name": "initial_soc_percent", "type": ["null", "float"], "default": null},
+                        {"name": "min_soc_percent", "type": ["null", "float"], "default": null},
+                        {"name": "battery_capacity_kWh", "type": ["null", "float"], "default": null}
+                      ]
+                    }
+                  }
+                ]},
+                {"name": "initial_selling_rate", "type": ["null", "float"]},
+                {"name": "final_selling_rate", "type": ["null", "float"]},
+                {"name": "initial_buying_rate", "type": ["null", "float"]},
+                {"name": "final_buying_rate", "type": ["null", "float"]},
+                {"name": "fit_to_limit", "type": ["null", "boolean"]},
+                {"name": "energy_rate_increase_per_update", "type": ["null", "float"]},
+                {"name": "energy_rate_decrease_per_update", "type": ["null", "float"]},
+                {"name": "update_interval", "type": ["null", "int"]},
+                {"name": "display_type", "type":  "string"}
+              ]
             }
           ]
         }

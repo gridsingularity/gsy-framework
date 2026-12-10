@@ -504,6 +504,26 @@
               }
             }
           ]
+        },
+        {
+          "name": "EVChargerAreaStats",
+          "type": "record",
+          "fields": [
+            {
+              "name": "energy_to_buy_kWh",
+              "type": {
+                "type": "map",
+                "values": "float"
+              }
+            },
+            {
+              "name": "sessions_energy_kWh",
+              "type": {
+                "type": "array",
+                "items": "float"
+              }
+            }
+          ]
         }
       ]
     }
