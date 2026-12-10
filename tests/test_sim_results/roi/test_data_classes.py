@@ -227,6 +227,66 @@ class TestRoiBaseline:
             # When
             RoiBaseline.from_dict(baseline)
 
+    def test_has_no_daily_bills_when_built_without_them(self):
+        # Given
+        loaded = RoiBaseline.from_dict(BASELINE)
+
+        # When
+        baseline = RoiBaseline(loaded.fingerprint, loaded.area_bills, loaded.supplier_rates)
+
+        # Then
+        assert baseline.daily_area_bills is None
+        assert "daily_area_bills" not in baseline.serializable_dict()
+
+    def test_round_trips_daily_bills_through_json(self):
+        # Given
+        source = deepcopy(BASELINE)
+        source["daily_area_bills"] = {"Community/House 1": [5.9, 11.7, 17.4]}
+        baseline = RoiBaseline.from_dict(source)
+
+        # When
+        restored = RoiBaseline.from_dict(json.loads(json.dumps(baseline.serializable_dict())))
+
+        # Then
+        assert restored == baseline
+        assert restored.serializable_dict() == source
+
+    @pytest.mark.parametrize(
+        "daily_area_bills, message",
+        [
+            ([5.9], "daily_area_bills must be dict, got list"),
+            (
+                {"Community/House 1": 5.9},
+                "daily_area_bills.Community/House 1 must be list, got float",
+            ),
+            (
+                {"Community/House 1": [5.9, "11.7"]},
+                "daily_area_bills.Community/House 1[1] must be int or float, got str",
+            ),
+            (
+                {"Community/House 1": [True]},
+                "daily_area_bills.Community/House 1[0] must be int or float, got bool",
+            ),
+            (
+                {"Community/House 1": [nan]},
+                "daily_area_bills.Community/House 1[0] must be finite, got nan",
+            ),
+            (
+                {"Community/House 1": [5.9], "Community/House 2": [3.1, 6.0]},
+                "daily_area_bills must hold the same number of days for every area",
+            ),
+        ],
+    )
+    def test_rejects_invalid_daily_bills(self, daily_area_bills, message):
+        # Given
+        baseline = deepcopy(BASELINE)
+        baseline["daily_area_bills"] = daily_area_bills
+
+        # Then
+        with pytest.raises(ValueError, match=f"^Invalid RoI baseline: {re.escape(message)}\\.$"):
+            # When
+            RoiBaseline.from_dict(baseline)
+
 
 class TestPVRoiParameters:
 

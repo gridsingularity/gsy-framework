@@ -86,7 +86,7 @@ class RoiParameterSet:
 
 @dataclass(frozen=True)
 class RangeLevers:
-    """Low and high values of the four levers D7.3 names for the reported range.
+    """Low and high values of the four levers that set the reported range.
 
     Each pair is (low case, high case), so the low case is the pessimistic one.
     """
@@ -256,11 +256,16 @@ class RoiBaseline:
     """Bills from a run without the asset, which a run with the asset compares its bills to.
 
     area_bills is keyed by area name path and supplier_rates by time slot.
+
+    daily_area_bills is keyed by area name path too. Each list holds the bill from the start of
+    the run to the end of each completed day. It is None in a baseline written before the series
+    existed.
     """
 
     fingerprint: SimulationFingerprint
     area_bills: Dict[str, float]
     supplier_rates: Dict[str, float]
+    daily_area_bills: Optional[Dict[str, List[float]]] = None
 
     @classmethod
     def from_dict(cls, baseline: Dict) -> "RoiBaseline":
@@ -278,11 +283,16 @@ class RoiBaseline:
         """Return a json serializable representation of the class."""
         fingerprint = asdict(self.fingerprint)
         fingerprint["random_order"] = self.fingerprint.random_order.value
-        return {
+        result = {
             "fingerprint": fingerprint,
             "area_bills": dict(self.area_bills),
             "supplier_rates": dict(self.supplier_rates),
         }
+        if self.daily_area_bills is not None:
+            result["daily_area_bills"] = {
+                path: list(days) for path, days in self.daily_area_bills.items()
+            }
+        return result
 
 
 _NUMBER = (int, float)
@@ -302,9 +312,10 @@ class _BaselineReader:
         fingerprint = self._fingerprint(self.read(source, "", "fingerprint", (dict,)))
         area_bills = self._rates(source, "area_bills")
         supplier_rates = self._rates(source, "supplier_rates")
+        daily_area_bills = self._daily_bills(source)
         if self.errors:
             return None
-        return RoiBaseline(fingerprint, area_bills, supplier_rates)
+        return RoiBaseline(fingerprint, area_bills, supplier_rates, daily_area_bills)
 
     def read(self, source: Dict, path: str, key: str, kinds: Tuple[type, ...]) -> Any:
         """Return source[key], or None after recording why it is missing or of the wrong type."""
@@ -312,7 +323,9 @@ class _BaselineReader:
         if key not in source:
             self.errors.append(f"{name} is missing")
             return None
-        value = source[key]
+        return self._checked(name, source[key], kinds)
+
+    def _checked(self, name: str, value: Any, kinds: Tuple[type, ...]) -> Any:
         if isinstance(value, bool) or not isinstance(value, kinds):
             expected = " or ".join("None" if kind is _NONE else kind.__name__ for kind in kinds)
             self.errors.append(f"{name} must be {expected}, got {type(value).__name__}")
@@ -385,6 +398,24 @@ class _BaselineReader:
     def _rates(self, source: Dict, key: str) -> Dict[str, float]:
         rates = self.read(source, "", key, (dict,)) or {}
         return {name: self.read(rates, key, name, _NUMBER) for name in rates}
+
+    def _daily_bills(self, source: Dict) -> Optional[Dict[str, List[float]]]:
+        key = "daily_area_bills"
+        if key not in source:
+            return None
+        series = self.read(source, "", key, (dict,)) or {}
+        daily_bills = {}
+        for name in series:
+            days = self.read(series, key, name, (list,))
+            if days is None:
+                continue
+            path = _key_path(key, name)
+            daily_bills[name] = [
+                self._checked(f"{path}[{index}]", bill, _NUMBER) for index, bill in enumerate(days)
+            ]
+        if len({len(days) for days in daily_bills.values()}) > 1:
+            self.errors.append(f"{key} must hold the same number of days for every area")
+        return daily_bills
 
 
 def _key_path(path: str, key: Any) -> str:

@@ -17,7 +17,7 @@ from tests.test_sim_results.roi.conftest import (
     YEARS_TOLERANCE,
 )
 
-# Expected values come from the InterPED D7.3 PV RoI reference model, which caches only its
+# Expected values come from the InterPED PV RoI reference model, which caches only its
 # discrete results. The reserve values come from recalculating it with the formulas package, and
 # the reserve IRR from numpy_financial, because formulas evaluates its sign count as 0.
 REFERENCE_ANNUALISATION_FACTOR = 27.6633918479936
