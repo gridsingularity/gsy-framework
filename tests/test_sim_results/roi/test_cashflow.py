@@ -20,14 +20,14 @@ class TestAnnualisationFactor:
 
     @pytest.mark.parametrize("window_days", [365, 366])
     def test_full_year_record_gives_unity(self, window_days):
-        # Given / When
+        # When
         factor = annualisation_factor(4800.0, window_days, 4900.0)
 
         # Then
         assert factor == (1.0, False)
 
     def test_multi_year_record_scales_down_to_one_year(self):
-        # Given / When
+        # When
         factor = annualisation_factor(9600.0, 730, 4900.0)
 
         # Then

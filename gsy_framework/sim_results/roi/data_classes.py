@@ -5,6 +5,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from gsy_framework.enums import RandomOrder
 
+_MAX_HORIZON_YEARS = 100
+
 
 class ReplacementTreatment(Enum):
     """How the inverter replacement cost enters the cash flow."""
@@ -73,6 +75,22 @@ class RoiParameterSet:
     replacement_cost_per_kWp: float
 
     def __post_init__(self):
+        if not self.version_id:
+            raise ValueError("Version id must not be empty.")
+        rates_and_costs = (
+            self.degradation_rate,
+            self.operating_cost_per_kWp,
+            self.retail_escalation_rate,
+            self.export_escalation_rate,
+            self.discount_rate,
+            self.replacement_cost_per_kWp,
+        )
+        if not all(isfinite(value) for value in rates_and_costs):
+            raise ValueError(f"Every rate and cost must be finite, got {rates_and_costs}.")
+        if self.horizon_years > _MAX_HORIZON_YEARS:
+            raise ValueError(
+                f"Horizon must be at most {_MAX_HORIZON_YEARS} years, got {self.horizon_years}."
+            )
         if not 0 <= self.degradation_rate < 1:
             raise ValueError(f"Degradation rate must be in [0, 1), got {self.degradation_rate}.")
         for name in ("discount_rate", "retail_escalation_rate", "export_escalation_rate"):
@@ -82,6 +100,25 @@ class RoiParameterSet:
             raise ValueError(
                 f"Replacement year must lie within the horizon, got {self.replacement_year}."
             )
+        for name in ("operating_cost_per_kWp", "replacement_cost_per_kWp"):
+            if getattr(self, name) < 0:
+                raise ValueError(f"{name} must not be negative, got {getattr(self, name)}.")
+
+    @classmethod
+    def from_dict(cls, parameter_set: Any) -> "RoiParameterSet":
+        """Build a parameter set from its serializable dict.
+
+        Raises a ValueError that names each invalid key, or the first value out of its range.
+        """
+        reader = _DictReader()
+        result = reader.parameter_set(parameter_set)
+        if reader.errors:
+            raise ValueError("Invalid RoI parameter set: " + ", ".join(reader.errors) + ".")
+        return result
+
+    def serializable_dict(self) -> Dict:
+        """Return a json serializable representation of the class."""
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -257,9 +294,10 @@ class RoiBaseline:
 
     area_bills is keyed by area name path and supplier_rates by time slot.
 
-    daily_area_bills is keyed by area name path too. Each list holds the bill from the start of
-    the run to the end of each completed day. It is None in a baseline written before the series
-    existed.
+    daily_area_bills is keyed by area name path too. Entry n-1 of each list is the bill from the
+    start of the run to the end of day n. The last slot of a run never closes, so a run of 7 days
+    holds 6 entries and area_bills holds the seventh day. It is None when the baseline carries no
+    series, as in a file written before the series existed.
     """
 
     fingerprint: SimulationFingerprint
@@ -273,7 +311,7 @@ class RoiBaseline:
 
         Raises a ValueError that names each invalid key by its path.
         """
-        reader = _BaselineReader()
+        reader = _DictReader()
         result = reader.baseline(baseline)
         if reader.errors:
             raise ValueError("Invalid RoI baseline: " + ", ".join(reader.errors) + ".")
@@ -297,10 +335,11 @@ class RoiBaseline:
 
 _NUMBER = (int, float)
 _NONE = type(None)
+_KINDS_OF_FIELD_TYPE = {str: (str,), int: (int,), float: _NUMBER}
 
 
-class _BaselineReader:
-    """Reads a baseline dict and collects every error, so one ValueError names them all."""
+class _DictReader:
+    """Reads a dict into a dataclass and collects every error for one ValueError."""
 
     def __init__(self):
         self.errors: List[str] = []
@@ -316,6 +355,20 @@ class _BaselineReader:
         if self.errors:
             return None
         return RoiBaseline(fingerprint, area_bills, supplier_rates, daily_area_bills)
+
+    def parameter_set(self, source: Any) -> Optional[RoiParameterSet]:
+        if not self._is_dict(source, "parameter set"):
+            return None
+        self._reject_unknown_keys(source, "", RoiParameterSet)
+        values = {
+            parameter.name: self.read(
+                source, "", parameter.name, _KINDS_OF_FIELD_TYPE[parameter.type]
+            )
+            for parameter in fields(RoiParameterSet)
+        }
+        if self.errors:
+            return None
+        return RoiParameterSet(**values)
 
     def read(self, source: Dict, path: str, key: str, kinds: Tuple[type, ...]) -> Any:
         """Return source[key], or None after recording why it is missing or of the wrong type."""
@@ -333,7 +386,13 @@ class _BaselineReader:
         if isinstance(value, float) and not isfinite(value):
             self.errors.append(f"{name} must be finite, got {value}")
             return None
-        return float(value) if float in kinds and value is not None else value
+        if float not in kinds or value is None:
+            return value
+        try:
+            return float(value)
+        except OverflowError:
+            self.errors.append(f"{name} must be finite, got an int too large for a float")
+            return None
 
     def _is_dict(self, value: Any, name: str) -> bool:
         if isinstance(value, dict):

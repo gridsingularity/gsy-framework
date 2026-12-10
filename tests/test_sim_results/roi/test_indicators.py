@@ -74,7 +74,7 @@ class TestCalculateRoiAgainstReference:
         assert getattr(result, indicator_name).value == pytest.approx(expected, abs=tolerance)
 
     def test_discrete_replacement_suppresses_irr(self, result):
-        # Given / When
+        # When
         changes = sign_changes(result.series.cash_flow)
 
         # Then
@@ -82,7 +82,7 @@ class TestCalculateRoiAgainstReference:
         assert result.irr.suppressed is SuppressionCause.IRR_NOT_UNIQUE
 
     def test_annualisation_factor_matches_reference(self, result):
-        # Given / When
+        # When
         annualisation = result.annualisation_factor
 
         # Then
@@ -101,7 +101,7 @@ class TestIndicatorFunctions:
         ids=["first_crossing_wins", "final_balance_of_exactly_zero"],
     )
     def test_payback_interpolates_the_first_crossing(self, balance, cash_flow, expected):
-        # Given / When
+        # When
         crossing = interpolated_crossing(balance, cash_flow)
 
         # Then
@@ -113,7 +113,7 @@ class TestIndicatorFunctions:
         ids=["leading_zero_flow", "negative_rate"],
     )
     def test_irr_solves_equation_14(self, cash_flow, expected):
-        # Given / When
+        # When
         irr = internal_rate_of_return(cash_flow)
 
         # Then

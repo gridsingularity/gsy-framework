@@ -79,7 +79,7 @@ class TestPVRoiReport:
 class TestFailedPVRoiReport:
 
     def test_names_the_error(self):
-        # Given / When
+        # When
         serialized = FailedPVRoiReport("boom").serializable_dict()
 
         # Then

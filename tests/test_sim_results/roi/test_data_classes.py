@@ -7,7 +7,12 @@ from math import inf, nan
 import pytest
 
 from gsy_framework.enums import RandomOrder
-from gsy_framework.sim_results.roi.data_classes import PVRoiParameters, RoiBaseline
+from gsy_framework.sim_results.roi.data_classes import (
+    PVRoiParameters,
+    RoiBaseline,
+    RoiParameterSet,
+)
+from gsy_framework.sim_results.roi.parameters import EU_2026_1
 
 BASELINE = {
     "fingerprint": {
@@ -45,7 +50,11 @@ class TestRoiParameterSet:
     @pytest.mark.parametrize(
         "changes",
         [
+            {"version_id": ""},
             {"horizon_years": 0},
+            {"horizon_years": 101},
+            {"operating_cost_per_kWp": -0.01},
+            {"replacement_cost_per_kWp": -0.01},
             {"degradation_rate": -0.01},
             {"degradation_rate": 1.0},
             {"discount_rate": -1.0},
@@ -53,12 +62,17 @@ class TestRoiParameterSet:
             {"export_escalation_rate": -1.0},
             {"replacement_year": 0},
             {"replacement_year": 26},
+            {"discount_rate": nan},
+            {"replacement_cost_per_kWp": inf},
+            {"operating_cost_per_kWp": nan},
+            {"retail_escalation_rate": nan},
+            {"export_escalation_rate": inf},
         ],
     )
     def test_rejects_parameters_outside_their_domain(self, reference_parameters, changes):
         # Then
         with pytest.raises(ValueError):
-            # Given / When
+            # When
             replace(reference_parameters, **changes)
 
     @pytest.mark.parametrize(
@@ -66,15 +80,114 @@ class TestRoiParameterSet:
         [
             {"replacement_year": 25},
             {"degradation_rate": 0.0},
+            {"horizon_years": 100},
+            {"operating_cost_per_kWp": 0.0},
+            {"replacement_cost_per_kWp": 0.0},
         ],
     )
     def test_accepts_parameters_on_the_edge_of_their_domain(self, reference_parameters, changes):
-        # Given / When
+        # When
         parameters = replace(reference_parameters, **changes)
 
         # Then
         for name, value in changes.items():
             assert getattr(parameters, name) == value
+
+    def test_round_trips_through_json(self):
+        # Given
+        serialized = json.dumps(EU_2026_1.serializable_dict())
+
+        # When
+        restored = RoiParameterSet.from_dict(json.loads(serialized))
+
+        # Then
+        assert restored == EU_2026_1
+        assert restored.serializable_dict() == EU_2026_1.serializable_dict()
+
+    def test_serializes_exactly_its_nine_parameters(self):
+        # When
+        serialized = EU_2026_1.serializable_dict()
+
+        # Then
+        assert set(serialized) == {
+            "version_id",
+            "horizon_years",
+            "degradation_rate",
+            "operating_cost_per_kWp",
+            "retail_escalation_rate",
+            "export_escalation_rate",
+            "discount_rate",
+            "replacement_year",
+            "replacement_cost_per_kWp",
+        }
+
+    @pytest.mark.parametrize(
+        "key, value, message",
+        [
+            ("extra", 1, "Invalid RoI parameter set: extra is not a known key."),
+            (
+                "discount_rate",
+                "0.04",
+                "Invalid RoI parameter set: discount_rate must be int or float, got str.",
+            ),
+            (
+                "horizon_years",
+                True,
+                "Invalid RoI parameter set: horizon_years must be int, got bool.",
+            ),
+            (
+                "replacement_year",
+                13.0,
+                "Invalid RoI parameter set: replacement_year must be int, got float.",
+            ),
+            (
+                "degradation_rate",
+                nan,
+                "Invalid RoI parameter set: degradation_rate must be finite, got nan.",
+            ),
+            pytest.param(
+                "replacement_cost_per_kWp",
+                10**400,
+                "Invalid RoI parameter set: replacement_cost_per_kWp must be finite, "
+                "got an int too large for a float.",
+                id="int too large for a float",
+            ),
+            ("replacement_year", 26, "Replacement year must lie within the horizon, got 26."),
+        ],
+    )
+    def test_from_dict_rejects_an_invalid_value(self, key, value, message):
+        # Given
+        source = EU_2026_1.serializable_dict()
+        source[key] = value
+
+        # Then
+        with pytest.raises(ValueError, match=f"^{re.escape(message)}$"):
+            # When
+            RoiParameterSet.from_dict(source)
+
+    def test_from_dict_names_every_problem(self):
+        # Given
+        source = EU_2026_1.serializable_dict()
+        del source["discount_rate"]
+        source["version_id"] = 2026
+
+        # Then
+        with pytest.raises(
+            ValueError,
+            match="^Invalid RoI parameter set: version_id must be str, got int, "
+            "discount_rate is missing\\.$",
+        ):
+            # When
+            RoiParameterSet.from_dict(source)
+
+    def test_from_dict_rejects_a_source_that_is_not_a_dict(self):
+        # Then
+        with pytest.raises(
+            ValueError,
+            match="^Invalid RoI parameter set: parameter set must be dict, got list\\.$",
+        ):
+            # When
+            RoiParameterSet.from_dict([EU_2026_1.serializable_dict()])
 
 
 class TestRoiInputs:
@@ -94,7 +207,7 @@ class TestRoiInputs:
     def test_rejects_inputs_outside_their_domain(self, reference_inputs, changes):
         # Then
         with pytest.raises(ValueError):
-            # Given / When
+            # When
             replace(reference_inputs, **changes)
 
 
@@ -215,6 +328,13 @@ class TestRoiBaseline:
                 inf,
                 "fingerprint.sim_duration_seconds must be finite",
             ),
+            pytest.param(
+                "area_bills",
+                "Community/House 1",
+                10**400,
+                "area_bills.Community/House 1 must be finite, got an int too large for a float",
+                id="int too large for a float",
+            ),
         ],
     )
     def test_rejects_a_non_finite_number(self, section, key, value, message):
@@ -250,6 +370,18 @@ class TestRoiBaseline:
         # Then
         assert restored == baseline
         assert restored.serializable_dict() == source
+
+    def test_keeps_an_empty_daily_series_apart_from_none(self):
+        # Given
+        source = deepcopy(BASELINE)
+        source["daily_area_bills"] = {}
+
+        # When
+        baseline = RoiBaseline.from_dict(source)
+
+        # Then
+        assert baseline.daily_area_bills == {}
+        assert baseline.serializable_dict() == source
 
     @pytest.mark.parametrize(
         "daily_area_bills, message",
@@ -302,7 +434,7 @@ class TestPVRoiParameters:
         assert restored == parameters
 
     def test_missing_shares_mean_a_single_owner(self):
-        # Given / When
+        # When
         parameters = PVRoiParameters.from_dict({"capital_cost_per_kWp": 1300})
 
         # Then

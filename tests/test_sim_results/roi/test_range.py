@@ -73,7 +73,7 @@ class TestCalculateRange:
         assert high_inputs.sales_revenue == 0.0
 
     def test_cases_name_their_own_parameters(self, reference_inputs, reference_parameters):
-        # Given / When
+        # When
         cases = calculate_range(
             reference_inputs, reference_parameters, EU_2026_1_RANGE, OWN_CONSUMPTION_KWH, SOLD_KWH
         )
