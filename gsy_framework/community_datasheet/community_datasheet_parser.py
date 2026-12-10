@@ -39,6 +39,7 @@ class CommunityDatasheetParser:
         self._parse_members()
         self._add_coordinates_to_assets()
         self._parse_pvs()
+        self._add_charging_sessions_to_ev_chargers()
         self._merge_profiles_into_assets()
         self._add_global_coordinates()
         self._datasheet.grid = self._create_grid()
@@ -71,6 +72,23 @@ class CommunityDatasheetParser:
         )
         for pv_asset in pv_assets:
             pv_asset["cloud_coverage"] = self._infer_pv_cloud_coverage(pv_asset)
+
+    def _add_charging_sessions_to_ev_chargers(self):
+        for member_name, sessions in self._datasheet.ev_charging_sessions.items():
+            ev_chargers = {
+                ev_charger["name"]: ev_charger
+                for ev_charger in self._datasheet.ev_chargers.get(member_name, [])
+            }
+            for session in sessions:
+                ev_charger_name = session["ev_charger_name"]
+                if ev_charger_name not in ev_chargers:
+                    raise CommunityDatasheetException(
+                        f'The charging session of "{ev_charger_name}" names no EV charger of '
+                        f'member "{member_name}" in the "EV Charger" sheet.'
+                    )
+                ev_chargers[ev_charger_name]["charging_sessions"].append(
+                    {key: value for key, value in session.items() if key != "ev_charger_name"}
+                )
 
     def _infer_pv_cloud_coverage(self, pv_asset: Dict) -> int:
         """Infer which type of profile generation should be used."""
