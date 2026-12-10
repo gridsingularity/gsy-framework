@@ -519,8 +519,8 @@
             {
               "name": "sessions_energy_kWh",
               "type": {
-                "type": "array",
-                "items": "float"
+                "type": "map",
+                "values": "float"
               }
             }
           ]

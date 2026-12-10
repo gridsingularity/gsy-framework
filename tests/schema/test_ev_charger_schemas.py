@@ -48,7 +48,10 @@ class TestEVChargerSchemas:
             "areas": {
                 EV_CHARGER_UUID: {
                     "energy_to_buy_kWh": {"2021-08-01T00:00": 0.0, "2021-08-01T00:15": 2.5},
-                    "sessions_energy_kWh": [10.0, 22.5],
+                    "sessions_energy_kWh": {
+                        "2021-08-01T00:00:00Z/60/0": 10.0,
+                        "2021-08-01T00:00:00Z/60/1": 22.5,
+                    },
                 }
             }
         }
@@ -60,9 +63,7 @@ class TestEVChargerSchemas:
 
     @staticmethod
     def test_simulation_state_accepts_an_ev_charger_without_sessions():
-        state = {
-            "areas": {EV_CHARGER_UUID: {"energy_to_buy_kWh": {}, "sessions_energy_kWh": []}}
-        }
+        state = {"areas": {EV_CHARGER_UUID: {"energy_to_buy_kWh": {}, "sessions_energy_kWh": {}}}}
 
         assert AVROSchemaSerializer("simulation_state").validate(state)[0] is True
 
