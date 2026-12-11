@@ -34,6 +34,7 @@ class PVSheetHeader(SheetHeader):
     TILT = "Tilt [°]"
     AZIMUTH = "Azimuth [°]"
     DATASTREAM_ID = "Datastream ID"
+    CAPITAL_COST_PER_KWP = "Capital cost per kWp"
 
 
 class StorageSheetHeader(SheetHeader):
