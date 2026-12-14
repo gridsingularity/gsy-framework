@@ -56,7 +56,7 @@ nodeenv==1.8.0
     # via pre-commit
 openpyxl==3.0.10
     # via -r requirements/base.ini
-packaging==24.0
+packaging==26.4
     # via
     #   pyproject-api
     #   tox
@@ -84,7 +84,7 @@ referencing==0.37.0
     # via
     #   jsonschema
     #   jsonschema-specifications
-requests==2.31.0
+requests==2.34.2
     # via
     #   -r requirements/base.ini
     #   geocoder
