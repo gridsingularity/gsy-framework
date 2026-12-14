@@ -84,5 +84,5 @@ class KafkaConnection:
             # been processed by a consumer in a partition. In order to indicate that the consumer
             # has finished processing the message, we need to increase by one the message offset.
             self._consumer.commit({
-                TopicPartition(msg.topic, msg.partition): OffsetAndMetadata(msg.offset + 1, None)
+                TopicPartition(msg.topic, msg.partition): OffsetAndMetadata(msg.offset + 1, "", -1)
             })
