@@ -70,7 +70,7 @@ filelock==3.14.0
     #   -r requirements/base.txt
     #   tox
     #   virtualenv
-flake8==4.0.1
+flake8==7.5.0
     # via
     #   -r requirements/tests.ini
     #   flake8-tuple
@@ -104,15 +104,15 @@ isort==5.13.2
     #   pylint
 jedi==0.19.1
     # via ptpython
-jsonschema==4.22.0
+jsonschema==4.26.0
     # via -r requirements/base.txt
-jsonschema-specifications==2023.12.1
+jsonschema-specifications==2025.9.1
     # via
     #   -r requirements/base.txt
     #   jsonschema
 kafka-python==2.0.2
     # via -r requirements/base.txt
-mccabe==0.6.1
+mccabe==0.7.0
     # via
     #   flake8
     #   pylint
@@ -139,7 +139,7 @@ parso==0.8.4
     # via jedi
 pathspec==0.12.1
     # via black
-pendulum==3.0.0
+pendulum==3.3.0
     # via -r requirements/base.txt
 platformdirs==4.2.2
     # via
@@ -159,9 +159,9 @@ prompt-toolkit==3.0.43
     # via ptpython
 ptpython==3.0.26
     # via -r requirements/tests.ini
-pycodestyle==2.8.0
+pycodestyle==2.15.0
     # via flake8
-pyflakes==2.4.0
+pyflakes==4.1.0
     # via flake8
 pygments==2.18.0
     # via ptpython
@@ -177,7 +177,6 @@ python-dateutil==2.9.0.post0
     # via
     #   -r requirements/base.txt
     #   pendulum
-    #   time-machine
 pyyaml==6.0.1
     # via
     #   -r requirements/base.txt
@@ -188,7 +187,7 @@ ratelim==0.1.6
     #   geocoder
 redis==5.0.4
     # via -r requirements/base.txt
-referencing==0.35.1
+referencing==0.37.0
     # via
     #   -r requirements/base.txt
     #   jsonschema
@@ -200,7 +199,7 @@ requests==2.31.0
     #   requests-mock
 requests-mock==1.12.1
     # via -r requirements/tests.ini
-rpds-py==0.18.1
+rpds-py==2026.9.1
     # via
     #   -r requirements/base.txt
     #   jsonschema
@@ -215,19 +214,19 @@ sortedcontainers==2.4.0
     # via hypothesis
 tabulate==0.9.0
     # via -r requirements/base.txt
-time-machine==2.16.0
-    # via
-    #   -r requirements/base.txt
-    #   pendulum
 tomlkit==0.12.5
     # via pylint
 tox==4.15.0
     # via -r requirements/base.txt
+typing-extensions==4.16.0
+    # via
+    #   -r requirements/base.txt
+    #   referencing
 tzdata==2025.2
     # via
     #   -r requirements/base.txt
     #   pendulum
-urllib3==1.26.18
+urllib3==2.8.0
     # via
     #   -r requirements/base.txt
     #   requests
