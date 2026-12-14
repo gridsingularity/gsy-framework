@@ -27,7 +27,7 @@ class TestDataSerializer:
         """Assert if data is bytes type"""
         data = {'key1': 'value1', 'key2': 'value2'}
         compressed_data = DataSerializer.encode_and_compress_dict(data)
-        assert type(compressed_data) == bytes
+        assert isinstance(compressed_data, bytes)
 
     @staticmethod
     def test_decompress_and_decode():
