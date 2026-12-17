@@ -33,11 +33,16 @@ GENERATION_PLANT_TO_CARBON_EMISSIONS = {
         Stat.MEDIAN: 490,
         Stat.MAX: 650,
     },  # same as Fossil Oil due to lack of data
-    "Hydro Run-of-river and poundage": {
+    "Hydro Run-of-river and pondage": {
         Stat.MIN: 1.0,
         Stat.MEDIAN: 24,
         Stat.MAX: 2200,
     },  # (same as Hydro Pumped),
+    "Hydro Run-of-river and poundage": {
+        Stat.MIN: 1.0,
+        Stat.MEDIAN: 24,
+        Stat.MAX: 2200,
+    },  # spelling used by older entsoe-py versions
     "Fossil Hard coal": {Stat.MIN: 740, Stat.MEDIAN: 820, Stat.MAX: 910},
     "Fossil Coal-derived gas": {
         Stat.MIN: 740,
@@ -54,7 +59,20 @@ GENERATION_PLANT_TO_CARBON_EMISSIONS = {
         Stat.MEDIAN: 38,
         Stat.MAX: 79,
     },  # Only lifecycle and no operation emissions
+    "Fossil Peat": {
+        Stat.MIN: 740,
+        Stat.MEDIAN: 820,
+        Stat.MAX: 910,
+    },  # same as Fossil Brown coal/Lignite due to lack of data
+    "Marine": {Stat.MIN: 5.6, Stat.MEDIAN: 17, Stat.MAX: 28},  # ocean (tidal and wave)
+    "Energy storage": {
+        Stat.MIN: 1.0,
+        Stat.MEDIAN: 24,
+        Stat.MAX: 2200,
+    },  # same as Hydro Pumped Storage due to lack of data
     "Other": {Stat.MIN: 50, Stat.MEDIAN: 300, Stat.MAX: 600},  # estimation
+    "Other renewable": {Stat.MIN: 50, Stat.MEDIAN: 300, Stat.MAX: 600},  # same as Other
+    "Waste": {Stat.MIN: 50, Stat.MEDIAN: 300, Stat.MAX: 600},  # same as Other
 }
 
 
