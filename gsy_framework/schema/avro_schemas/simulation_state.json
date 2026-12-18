@@ -68,6 +68,56 @@
             "int",
             "null"
           ]
+        },
+        {
+          "name": "roi",
+          "type": [
+            "null",
+            {
+              "name": "RoiState",
+              "type": "record",
+              "fields": [
+                {"name": "completed_slots", "type": "int"},
+                {"name": "current_slot", "type": ["null", "string"]},
+                {"name": "done_bills", "type": {"type": "map", "values": "float"}},
+                {"name": "slot_bills", "type": {"type": "map", "values": "float"}},
+                {"name": "supplier_rates", "type": {"type": "map", "values": "float"}},
+                {"name": "paths", "type": {"type": "map", "values": "string"}},
+                {"name": "failure", "type": ["null", "string"]},
+                {
+                  "name": "daily_bills",
+                  "type": [
+                    "null",
+                    {"type": "map", "values": {"type": "array", "items": "float"}}
+                  ]
+                },
+                {"name": "daily_bills_are_whole", "type": ["null", "boolean"]},
+                {"name": "completed_days", "type": ["null", "int"]},
+                {"name": "day_slots", "type": ["null", "int"]},
+                {
+                  "name": "records",
+                  "type": {
+                    "type": "map",
+                    "values": {
+                      "type": "map",
+                      "values": {
+                        "name": "RoiPVStats",
+                        "type": "record",
+                        "fields": [
+                          {"name": "own_use_kWh", "type": "float"},
+                          {"name": "avoided_purchase", "type": "float"},
+                          {"name": "sold_kWh", "type": "float"},
+                          {"name": "sales_revenue", "type": "float"},
+                          {"name": "generation_kWh", "type": "float"}
+                        ]
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "default": null
         }
       ]
     },

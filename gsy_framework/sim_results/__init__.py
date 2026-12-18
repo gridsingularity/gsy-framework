@@ -91,6 +91,11 @@ def is_prosumer_node_type(area):
     ]
 
 
+def is_ev_charger_node_type(area):
+    """Check if the given asset is an EV charger."""
+    return area["type"] in ["EVChargerStrategy", "EVCharger"]
+
+
 def is_infinite_bus_node_type(area):
     """Check if the given asset is an energy buffer."""
     return area["type"] == "InfiniteBusStrategy"
@@ -105,6 +110,8 @@ def get_unified_area_type(area):
         return "Load"
     if is_prosumer_node_type(area):
         return "Storage"
+    if is_ev_charger_node_type(area):
+        return "EVCharger"
     if is_bulk_power_producer(area) or is_infinite_bus_node_type(area):
         return "MarketMaker"
     if is_finite_power_plant_node_type(area):
