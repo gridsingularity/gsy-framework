@@ -92,7 +92,7 @@ GEOPY_TO_ENTSOE_COUNTRY_CODE = {
     "EE": "EE",
     "FI": "FI",
     "FR": "FR",
-    "DE": "DE_TRANSNET",
+    "DE": "DE_LU",  # generation per type is published for the whole bidding zone
     "GR": "GR",
     "HU": "HU",
     "IS": "IS",
