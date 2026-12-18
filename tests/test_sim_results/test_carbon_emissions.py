@@ -9,6 +9,8 @@ from gsy_framework.sim_results.carbon_emissions.results import (
     CarbonEmissionsHandler,
 )
 from gsy_framework.sim_results.carbon_emissions.constants import (
+    GENERATION_PLANT_TO_CARBON_EMISSIONS,
+    Stat,
     MONTHLY_CARBON_EMISSIONS_COUNTRY_CODES,
     YEARLY_CARBON_EMISSIONS_COUNTRY_CODES,
 )
@@ -208,3 +210,19 @@ class TestCarbonEmissionsHandler:
             expected_carbon_generated_g,
             abs_tol=FLOATING_POINT_TOLERANCE,
         )
+
+
+@pytest.mark.parametrize(
+    "generation_type",
+    [
+        "Hydro Run-of-river and pondage",
+        "Hydro Run-of-river and poundage",
+        "Fossil Peat",
+        "Marine",
+        "Other renewable",
+        "Waste",
+        "Energy storage",
+    ],
+)
+def test_emission_map_covers_entsoe_generation_types(generation_type):
+    assert set(GENERATION_PLANT_TO_CARBON_EMISSIONS[generation_type]) == set(Stat)
