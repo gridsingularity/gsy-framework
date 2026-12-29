@@ -68,6 +68,47 @@ class TestEVChargerSchemas:
         assert AVROSchemaSerializer("simulation_state").validate(state)[0] is True
 
     @staticmethod
+    def test_raw_data_accepts_an_idle_ev_charger():
+        raw_data = {
+            EV_CHARGER_UUID: {
+                "bids": [],
+                "offers": [],
+                "trades": [],
+                "market_fee": 0.0,
+                "status": 0,
+            }
+        }
+
+        is_valid, errors = AVROSchemaSerializer("simulation_raw_data").validate(raw_data)
+
+        assert errors == ""
+        assert is_valid is True
+
+    @staticmethod
+    def test_raw_data_accepts_an_active_ev_charger():
+        raw_data = {
+            EV_CHARGER_UUID: {
+                "bids": [],
+                "offers": [],
+                "trades": [],
+                "market_fee": 0.0,
+                "status": 1,
+                "active_sessions_count": 1,
+                "total_stored_energy_kWh": 14.475,
+                "min_soc_%": 24.125,
+                "max_soc_%": 24.125,
+                "sessions": [
+                    {"session_id": "EV-1-CAP60", "soc_%": 24.125, "energy_kWh": 14.475}
+                ],
+            }
+        }
+
+        is_valid, errors = AVROSchemaSerializer("simulation_raw_data").validate(raw_data)
+
+        assert errors == ""
+        assert is_valid is True
+
+    @staticmethod
     def test_scm_raw_data_accepts_an_idle_ev_charger():
         raw_data = {EV_CHARGER_UUID: {"status": "IDLE"}}
 

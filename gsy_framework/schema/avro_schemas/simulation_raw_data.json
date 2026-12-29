@@ -399,6 +399,61 @@
       ]
     },
     {
+      "name": "EVCharger",
+      "type": "record",
+      "fields": [
+        {"name": "status", "type": "int"},
+        {"name": "active_sessions_count", "type": ["null", "int"]},
+        {"name": "total_stored_energy_kWh", "type": ["null", "float"]},
+        {"name": "min_soc_%", "type": ["null", "float"]},
+        {"name": "max_soc_%", "type": ["null", "float"]},
+        {
+          "name": "sessions",
+          "type": [
+            "null",
+            {
+              "name": "EVChargerSessions",
+              "type": "array",
+              "items": {
+                "name": "EVChargerSession",
+                "type": "record",
+                "fields": [
+                  {"name": "session_id", "type": "string"},
+                  {"name": "soc_%", "type": "float"},
+                  {"name": "energy_kWh", "type": "float"}
+                ]
+              }
+            }
+          ]
+        },
+        {"name": "market_fee", "type": "float"},
+        {
+          "name": "bids",
+          "type": {
+            "name": "Bids",
+            "type": "array",
+            "items": ["Bid"]
+          }
+        },
+        {
+          "name": "offers",
+          "type": {
+            "name": "Offers",
+            "type": "array",
+            "items": ["Offer"]
+          }
+        },
+        {
+          "name": "trades",
+          "type": {
+            "name": "Trades",
+            "type": "array",
+            "items": ["Trade"]
+          }
+        }
+      ]
+    },
+    {
       "name": "Storage",
       "type": "record",
       "fields": [

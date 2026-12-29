@@ -3,16 +3,16 @@ Copyright 2018 Grid Singularity
 This file is part of Grid Singularity Exchange.
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
+it under the terms of the GNU Affero General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+GNU Affero General Public License for more details.
 
-You should have received a copy of the GNU General Public License
+You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
@@ -23,6 +23,7 @@ from gsy_framework.enums import SpotMarketTypeEnum
 from gsy_framework.sim_results import (
     is_infinite_bus_node_type,
     is_bulk_power_producer,
+    is_ev_charger_node_type,
     is_finite_power_plant_node_type,
     is_load_node_type,
     is_heatpump_node_type,
@@ -165,7 +166,7 @@ class DeviceStatistics(ResultsBaseClass):
     def _compute_key_name_for_node(area: Dict):
         if is_pv_node_type(area):
             return "pv_production_kWh"
-        if is_prosumer_node_type(area):
+        if is_prosumer_node_type(area) or is_ev_charger_node_type(area):
             return "soc_history_%"
         if is_load_node_type(area):
             return "load_profile_kWh"
@@ -177,6 +178,19 @@ class DeviceStatistics(ResultsBaseClass):
             return "production_kWh"
 
         return None
+
+    @staticmethod
+    def _ev_charger_soc(ev_charger_stats: Dict):
+        """Return the SoC of the plugged-in vehicles, or no value while the charger is idle.
+
+        With more than one vehicle plugged in, it is the mean SoC of the sessions.
+        """
+        soc_values = [
+            session["soc_%"] for session in ev_charger_stats.get("sessions") or []
+        ]
+        if not soc_values:
+            return FILL_VALUE
+        return limit_float_precision(sum(soc_values) / len(soc_values))
 
     @classmethod
     def _populate_area_stats(
@@ -190,12 +204,14 @@ class DeviceStatistics(ResultsBaseClass):
             core_stats = {}
         if core_stats[area_dict["uuid"]] == {}:
             return
-        if key_name not in core_stats[area_dict["uuid"]]:
+        if is_ev_charger_node_type(area_dict):
+            value = cls._ev_charger_soc(core_stats[area_dict["uuid"]])
+        elif key_name in core_stats[area_dict["uuid"]]:
+            value = core_stats[area_dict["uuid"]][key_name]
+        else:
             return
 
-        create_or_update_subdict(
-            subdict, key_name, {current_market_slot: core_stats[area_dict["uuid"]][key_name]}
-        )
+        create_or_update_subdict(subdict, key_name, {current_market_slot: value})
 
         cls._calc_min_max_from_sim_dict(subdict, key_name)
 

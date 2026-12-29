@@ -52,3 +52,49 @@ class TestDeviceStatistics:
         }
 
         assert expected_results == device_statistics.device_stats_dict
+
+    @staticmethod
+    def _ev_charger_statistics(ev_charger_stats):
+        area_dict = {
+            "name": "House",
+            "uuid": "house-uuid",
+            "type": "Area",
+            "children": [
+                {
+                    "name": "EV Charger",
+                    "uuid": "ev-uuid",
+                    "parent_uuid": "house-uuid",
+                    "type": "EVChargerStrategy",
+                    "children": [],
+                }
+            ],
+        }
+        core_stats = {
+            "house-uuid": {"bids": [], "offers": [], "trades": [], "market_fee": 0.0},
+            "ev-uuid": {"bids": [], "offers": [], "trades": [], "market_fee": 0.0}
+            | ev_charger_stats,
+        }
+        device_statistics = DeviceStatistics(False)
+        device_statistics.update(area_dict, core_stats, current_market_slot)
+        return device_statistics.current_stats_dict["ev-uuid"]
+
+    def test_ev_charger_soc_is_the_mean_soc_of_its_sessions(self):
+        statistics = self._ev_charger_statistics(
+            {
+                "status": 1,
+                "sessions": [
+                    {"session_id": "a", "soc_%": 20.0, "energy_kWh": 12.0},
+                    {"session_id": "b", "soc_%": 50.0, "energy_kWh": 20.0},
+                ],
+            }
+        )
+
+        assert statistics["soc_history_%"] == {current_market_slot: 35.0}
+        assert statistics["min_soc_history_%"] == {current_market_slot: 35.0}
+        assert statistics["max_soc_history_%"] == {current_market_slot: 35.0}
+
+    def test_idle_ev_charger_has_no_soc(self):
+        statistics = self._ev_charger_statistics({"status": 0})
+
+        assert statistics["soc_history_%"] == {current_market_slot: None}
+        assert statistics["trade_energy_kWh"] == {current_market_slot: 0}

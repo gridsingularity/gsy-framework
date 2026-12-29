@@ -3,16 +3,16 @@ Copyright 2018 Grid Singularity
 This file is part of Grid Singularity Exchange.
 
 This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
+it under the terms of the GNU Affero General Public License as published by
 the Free Software Foundation, either version 3 of the License, or
 (at your option) any later version.
 
 This program is distributed in the hope that it will be useful,
 but WITHOUT ANY WARRANTY; without even the implied warranty of
 MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
+GNU Affero General Public License for more details.
 
-You should have received a copy of the GNU General Public License
+You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
@@ -91,6 +91,11 @@ def is_prosumer_node_type(area):
     ]
 
 
+def is_ev_charger_node_type(area):
+    """Check if the given asset is an EV charger."""
+    return area["type"] in ["EVChargerStrategy", "EVCharger"]
+
+
 def is_infinite_bus_node_type(area):
     """Check if the given asset is an energy buffer."""
     return area["type"] == "InfiniteBusStrategy"
@@ -105,6 +110,8 @@ def get_unified_area_type(area):
         return "Load"
     if is_prosumer_node_type(area):
         return "Storage"
+    if is_ev_charger_node_type(area):
+        return "EVCharger"
     if is_bulk_power_producer(area) or is_infinite_bus_node_type(area):
         return "MarketMaker"
     if is_finite_power_plant_node_type(area):
