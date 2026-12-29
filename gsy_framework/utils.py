@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 import gc
+import importlib.util
 import json
 import logging
 import pathlib
@@ -443,7 +444,10 @@ def iterate_over_all_modules(modules_path):
     module_list = []
     for loader, module_name, is_pkg in walk_packages(modules_path):
         if is_pkg:
-            loader.find_module(module_name).load_module(module_name)
+            spec = loader.find_spec(module_name)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
         else:
             module_list.append(module_name)
     return module_list

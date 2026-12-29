@@ -18,6 +18,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 # pylint: disable=missing-function-docstring
 # pylint: disable=missing-class-docstring
+import sys
 from unittest.mock import patch, MagicMock
 
 import pytest
@@ -32,6 +33,7 @@ from gsy_framework.utils import (
     sort_list_of_dicts_by_attribute,
     str_to_pendulum_datetime,
     is_time_slot_in_simulation_duration,
+    iterate_over_all_modules,
 )
 
 
@@ -140,3 +142,15 @@ class TestUtils:
 
         time_slot = GlobalConfig.start_date + GlobalConfig.sim_duration + duration(minutes=1)
         assert is_time_slot_in_simulation_duration(time_slot) is False
+
+
+def test_iterate_over_all_modules_lists_modules_and_loads_packages(tmp_path):
+    package = tmp_path / "gsy_test_setups"
+    package.mkdir()
+    (package / "__init__.py").write_text("LOADED = True\n")
+    (tmp_path / "default_setup.py").write_text("")
+
+    modules = iterate_over_all_modules([str(tmp_path)])
+
+    assert modules == ["default_setup"]
+    assert sys.modules.pop("gsy_test_setups").LOADED is True

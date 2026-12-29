@@ -38,7 +38,7 @@ class TestWebsocket(unittest.TestCase):
         WebsocketAsyncConnection._connection_loop_coroutine = exception_raising_coroutine
 
         try:
-            asyncio.get_event_loop().run_until_complete(
+            asyncio.run(
                 WebsocketAsyncConnection(None, None, None).run_coroutine()
             )
         except Exception:
@@ -59,7 +59,7 @@ class TestWebsocket(unittest.TestCase):
 
         start_time = time()
         try:
-            asyncio.get_event_loop().run_until_complete(
+            asyncio.run(
                 WebsocketAsyncConnection(None, None, None).run_coroutine()
             )
         except Exception:
@@ -93,7 +93,7 @@ class TestWebsocket(unittest.TestCase):
         WebsocketAsyncConnection._connection_loop_coroutine = exception_after_time_coro
 
         try:
-            asyncio.get_event_loop().run_until_complete(
+            asyncio.run(
                 WebsocketAsyncConnection(None, None, None).run_coroutine()
             )
         except Exception:

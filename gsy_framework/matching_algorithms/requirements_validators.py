@@ -40,7 +40,7 @@ class TradingPartnersRequirement(Requirement):
                      clearing_rate: Optional[float] = None,
                      selected_energy: Optional[float] = None) -> bool:
         trading_partners = requirement.get("trading_partners", [])
-        assert isinstance(trading_partners, list),\
+        assert isinstance(trading_partners, list), \
             f"Invalid data type for trading partner {requirement}"
         if trading_partners and not (
                 bid.buyer.uuid in trading_partners or

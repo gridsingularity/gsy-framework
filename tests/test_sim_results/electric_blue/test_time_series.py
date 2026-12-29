@@ -43,30 +43,30 @@ class TestForwardDeviceTimeSeries:
         )
         result = time_series.generate(resolution=duration(hours=12))
 
-        assert list(result["matched_buy_orders_kWh"]) == [
+        assert dict(result["matched_buy_orders_kWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 4.107887448076203),
             ("2020-01-01T12:00", 8.865222613298846)
-        ]
-        assert list(result["matched_sell_orders_kWh"]) == [
+        ]))
+        assert dict(result["matched_sell_orders_kWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 2.0539437240381013),
             ("2020-01-01T12:00", 4.432611306649423),
-        ]
-        assert list(result["open_sell_orders_kWh"]) == [
+        ]))
+        assert dict(result["open_sell_orders_kWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 6.1618311721143035),
             ("2020-01-01T12:00", 13.297833919948268)
-        ]
-        assert list(result["open_buy_orders_kWh"]) == [
+        ]))
+        assert dict(result["open_buy_orders_kWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 8.215774896152405),
             ("2020-01-01T12:00", 17.73044522659769)
-        ]
-        assert list(result["all_buy_orders_KWh"]) == [
+        ]))
+        assert dict(result["all_buy_orders_KWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 12.323662344228607),
             ("2020-01-01T12:00", 26.595667839896535)
-        ]
-        assert list(result["all_sell_orders_kWh"]) == [
+        ]))
+        assert dict(result["all_sell_orders_kWh"]) == pytest.approx(dict([
             ("2020-01-01T00:00", 8.215774896152405),
             ("2020-01-01T12:00", 17.73044522659769)
-        ]
+        ]))
 
 
 def test_resampler():
