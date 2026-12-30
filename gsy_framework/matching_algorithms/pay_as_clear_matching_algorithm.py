@@ -16,7 +16,6 @@ You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
-
 import math
 from collections import OrderedDict
 from logging import getLogger
@@ -44,6 +43,7 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
     rate clearing price) is determined by the point where the arranged bid curve for the buyers
     drops below the offer curve for the sellers.
     """
+
     def __init__(self):
         self.state = MarketClearingState()
         self.sorted_bids = []
@@ -62,10 +62,15 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
                     continue
 
                 if clearing.energy > 0:
-                    log.info(f"Market Clearing Rate: {clearing.rate} "
-                             f"||| Clearing Energy: {clearing.energy} ")
-                matches.extend(self._create_bid_offer_matches(
-                    self.sorted_offers, self.sorted_bids, market_id, time_slot, current_time))
+                    log.info(
+                        f"Market Clearing Rate: {clearing.rate} "
+                        f"||| Clearing Energy: {clearing.energy} "
+                    )
+                matches.extend(
+                    self._create_bid_offer_matches(
+                        self.sorted_offers, self.sorted_bids, market_id, time_slot, current_time
+                    )
+                )
         return matches
 
     @staticmethod
@@ -89,13 +94,14 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
         return obj
 
     @staticmethod
-    def _get_clearing_point(max_rate: int, cumulative_bids: OrderedDict,
-                            cumulative_offers: OrderedDict) -> (int, float):
+    def _get_clearing_point(
+        max_rate: int, cumulative_bids: OrderedDict, cumulative_offers: OrderedDict
+    ) -> (int, float):
         """Get the energy rate and cumulative energy at the point of equilibrium."""
         for rate in range(1, max_rate + 1):
             if cumulative_offers[rate] >= cumulative_bids[rate]:
                 if cumulative_bids[rate] == 0:
-                    return rate-1, cumulative_offers[rate-1]
+                    return rate - 1, cumulative_offers[rate - 1]
                 return Clearing(rate, cumulative_bids[rate])
 
     @staticmethod
@@ -111,7 +117,8 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
 
     @staticmethod
     def _clearing_point_from_supply_demand_curve(
-            bids_rate_energy: Dict, offers_rate_energy: Dict) -> Clearing:
+        bids_rate_energy: Dict, offers_rate_energy: Dict
+    ) -> Clearing:
         """Sweeps over ordered dict having cumulative bids and offers incrementally at energy rate
         to find clearing point"""
         clearing = []
@@ -131,8 +138,9 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
             if len(clearing) > 0:
                 return clearing[-1]
 
-    def get_clearing_point(self, bids: List[Dict], offers: List[Dict], current_time: DateTime,
-                           market_id: str) -> Union[Clearing, None]:
+    def get_clearing_point(
+        self, bids: List[Dict], offers: List[Dict], current_time: DateTime, market_id: str
+    ) -> Union[Clearing, None]:
         """Sorts Bids and Offers and find the equilibrium point"""
         self.sorted_bids = sort_list_of_dicts_by_attribute(bids, "energy_rate", True)
         self.sorted_offers = sort_list_of_dicts_by_attribute(offers, "energy_rate")
@@ -146,12 +154,14 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
             cumulative_offers = self._accumulated_energy_per_rate(self.sorted_offers)
             ascending_rate_bids = OrderedDict(reversed(list(cumulative_bids.items())))
             clearing = self._clearing_point_from_supply_demand_curve(
-                ascending_rate_bids, cumulative_offers)
+                ascending_rate_bids, cumulative_offers
+            )
         elif ConstSettings.MASettings.PAY_AS_CLEAR_AGGREGATION_ALGORITHM == 2:
             cumulative_bids = self._discrete_point_curve(self.sorted_bids, math.floor)
             cumulative_offers = self._discrete_point_curve(self.sorted_offers, math.ceil)
             max_rate, cumulative_bids, cumulative_offers = (
-                self._populate_market_cumulative_offer_and_bid(cumulative_bids, cumulative_offers))
+                self._populate_market_cumulative_offer_and_bid(cumulative_bids, cumulative_offers)
+            )
             clearing = self._get_clearing_point(max_rate, cumulative_bids, cumulative_offers)
         if clearing is not None:
             self.state.cumulative_bids[market_id] = {current_time: cumulative_bids}
@@ -162,16 +172,20 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
     def _populate_market_cumulative_offer_and_bid(self, cumulative_bids, cumulative_offers):
         max_rate = max(
             math.ceil(self.sorted_offers[-1].energy_rate),
-            math.floor(self.sorted_bids[0].energy_rate)
+            math.floor(self.sorted_bids[0].energy_rate),
         )
-        cumulative_offers = self._smooth_discrete_point_curve(
-            cumulative_offers, max_rate)
-        cumulative_bids = self._smooth_discrete_point_curve(
-            cumulative_bids, max_rate, False)
+        cumulative_offers = self._smooth_discrete_point_curve(cumulative_offers, max_rate)
+        cumulative_bids = self._smooth_discrete_point_curve(cumulative_bids, max_rate, False)
         return max_rate, cumulative_bids, cumulative_offers
 
-    def _create_bid_offer_matches(self, offers: List[Dict], bids: List[Dict], market_id: str,
-                                  time_slot: str, current_time: str) -> List[Dict]:
+    def _create_bid_offer_matches(
+        self,
+        offers: List[Dict],
+        bids: List[Dict],
+        market_id: str,
+        time_slot: str,
+        current_time: str,
+    ) -> List[Dict]:
         clearing_rate = self.state.clearing[market_id][current_time].rate
         clearing_energy = self.state.clearing[market_id][current_time].energy
         # Return value, holds the bid-offer matches
@@ -197,9 +211,14 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
                     offers.insert(0, offer)
                     # Save the matching
                     bid_offer_matches.append(
-                        BidOfferMatch(market_id=market_id, time_slot=time_slot,
-                                      bid=bid, selected_energy=bid_energy,
-                                      offer=offer, trade_rate=clearing_rate).serializable_dict()
+                        BidOfferMatch(
+                            market_id=market_id,
+                            time_slot=time_slot,
+                            bid=bid,
+                            selected_energy=bid_energy,
+                            offer=offer,
+                            trade_rate=clearing_rate,
+                        ).serializable_dict()
                     )
                     # Update total clearing energy
                     clearing_energy -= bid_energy
@@ -210,9 +229,13 @@ class PayAsClearMatchingAlgorithm(BaseMatchingAlgorithm):
                     # Save the matching offer to accept later
                     bid_offer_matches.append(
                         BidOfferMatch(
-                            market_id=market_id, time_slot=time_slot,
-                            bid=bid, selected_energy=offer_energy,
-                            offer=offer, trade_rate=clearing_rate).serializable_dict()
+                            market_id=market_id,
+                            time_slot=time_slot,
+                            bid=bid,
+                            selected_energy=offer_energy,
+                            offer=offer,
+                            trade_rate=clearing_rate,
+                        ).serializable_dict()
                     )
                     # Subtract the offer energy from the bid, in order to not be taken into account
                     # from following matches
