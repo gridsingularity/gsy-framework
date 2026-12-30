@@ -1,3 +1,5 @@
+from decimal import localcontext
+
 from gsy_framework.constants_limits import FLOATING_POINT_TOLERANCE
 from gsy_framework.matching_algorithms.pay_as_bid_matching_algorithm import (
     PayAsBidMatchingAlgorithm,
@@ -223,3 +225,24 @@ class TestPayAsBidMatchingAlgorithm:
             },
         ]
         assert recommendations == expected_recommendations
+
+    @staticmethod
+    def test_matches_do_not_depend_on_the_decimal_precision_of_the_caller():
+        data = {
+            "market1": {
+                "2021-10-06T12:00": {
+                    "bids": [
+                        {"id": 1, "buyer": "A", "energy_rate": 3, "energy": 0.1},
+                        {"id": 2, "buyer": "B", "energy_rate": 2, "energy": 1.1111111},
+                        {"id": 3, "buyer": "C", "energy_rate": 1, "energy": 5},
+                    ],
+                    "offers": [{"id": 4, "seller": "D", "energy_rate": 1, "energy": 1.2111111}],
+                }
+            },
+        }
+        for precision in (4, 12, 28):
+            with localcontext() as context:
+                context.prec = precision
+                matches = PayAsBidMatchingAlgorithm.get_matches_recommendations(data)
+            # The offer is exhausted by the first two bids
+            assert [match["selected_energy"] for match in matches] == [0.1, 1.1111111]
