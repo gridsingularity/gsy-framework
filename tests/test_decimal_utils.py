@@ -5,7 +5,13 @@ from decimal import Decimal, getcontext
 
 import pytest
 
-from gsy_framework.decimal_utils import DECIMAL_PRECISION, decimal_precision_context, to_decimal
+from gsy_framework.decimal_utils import (
+    DECIMAL_PRECISION,
+    decimal_precision_context,
+    divide_to_float,
+    subtract_to_float,
+    to_decimal,
+)
 
 
 class TestDecimalUtils:
@@ -36,3 +42,18 @@ class TestDecimalUtils:
             assert getcontext().prec == DECIMAL_PRECISION
             assert Decimal(1) / Decimal(3) == Decimal("0.333333333333")
         assert getcontext().prec == original_precision
+
+    @staticmethod
+    def test_divide_and_subtract_accept_mixed_types_and_return_floats():
+        for result, expected in (
+            (divide_to_float(0.3, Decimal("0.1")), 3.0),
+            (subtract_to_float(Decimal("0.3"), 0.1), 0.2),
+        ):
+            assert isinstance(result, float)
+            assert result == expected
+
+    @staticmethod
+    def test_divide_and_subtract_do_not_lose_digits_in_the_market_precision():
+        with decimal_precision_context():
+            assert divide_to_float(300000000.12345, 1) == 300000000.12345
+            assert subtract_to_float(300000000.12345, 0) == 300000000.12345

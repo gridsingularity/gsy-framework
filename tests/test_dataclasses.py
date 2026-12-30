@@ -23,6 +23,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 import json
 import uuid
 from copy import deepcopy
+from decimal import Decimal
 from math import isclose
 
 import pytest
@@ -44,13 +45,13 @@ from gsy_framework.data_classes import (
 )
 from gsy_framework.utils import datetime_to_string_incl_seconds
 
-
 DEFAULT_DATETIME = datetime(2021, 11, 3, 10, 45)
 
 
 def test_json_datetime_serializer():
     """Test if json_datetime_serializer works as expected."""
     assert json_datetime_serializer("") is None
+    assert json_datetime_serializer(Decimal("0.1")) == 0.1
 
     my_date_time = DateTime.today()
     assert json_datetime_serializer(my_date_time) == datetime_to_string_incl_seconds(my_date_time)
@@ -736,3 +737,32 @@ class TestMarketClearingState:
     @staticmethod
     def test_csv_fields():
         assert MarketClearingState.csv_fields() == ("creation_time", "rate [ct./kWh]")
+
+
+class TestDecimalSupport:
+    """Test that Decimal numbers can be used together with floats in the order classes."""
+
+    @staticmethod
+    def _create_bid(price, energy, original_price=None):
+        return Bid(
+            "id", DEFAULT_DATETIME, price, energy, TraderDetails("buyer", "id"), original_price
+        )
+
+    @pytest.mark.parametrize("price, energy", [(0.3, Decimal("0.1")), (Decimal("0.3"), 0.1)])
+    def test_bid_rates_and_fees_are_floats(self, price, energy):
+        bid = self._create_bid(price, energy, original_price=0.4)
+        assert (bid.energy_rate, bid.original_energy_rate) == (3.0, 4.0)
+        assert bid.accumulated_grid_fees == 0.1
+        for value in (bid.energy_rate, bid.original_energy_rate, bid.accumulated_grid_fees):
+            assert isinstance(value, float)
+
+    def test_decimals_are_not_lost_in_json(self):
+        bid = self._create_bid(Decimal("0.3"), Decimal("0.1"))
+        trader = TraderDetails("trader", "id")
+        trade = Trade(
+            "id", DEFAULT_DATETIME, trader, trader, Decimal("0.1"), Decimal("0.3"), bid=bid
+        )
+        for order in (bid, trade):
+            order_dict = json.loads(order.to_json_string())
+            assert (order_dict["energy"], order_dict["price"]) == (0.1, 0.3)
+            assert order_dict["energy_rate"] == 3.0

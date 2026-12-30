@@ -36,13 +36,16 @@ from gsy_framework.constants_limits import (
     FLOATING_POINT_TOLERANCE,
     ENERGY_RATE_PRECISION,
 )
+from gsy_framework.decimal_utils import divide_to_float, subtract_to_float
 from gsy_framework.utils import datetime_to_string_incl_seconds, str_to_pendulum_datetime
 
 
-def json_datetime_serializer(datetime_obj: DateTime) -> Optional[str]:
-    """Define how to convert datetime objects while serializing to json."""
-    if isinstance(datetime_obj, DateTime):
-        return datetime_to_string_incl_seconds(datetime_obj)
+def json_datetime_serializer(obj: Union[DateTime, Decimal]) -> Optional[Union[str, float]]:
+    """Define how to convert datetime and Decimal objects while serializing to json."""
+    if isinstance(obj, DateTime):
+        return datetime_to_string_incl_seconds(obj)
+    if isinstance(obj, Decimal):
+        return float(obj)
     return None
 
 
@@ -69,12 +72,12 @@ class BaseBidOffer:
     @property
     def energy_rate(self) -> float:
         """Dynamically calculate rate of energy."""
-        return round(self.price / self.energy, ENERGY_RATE_PRECISION)
+        return round(divide_to_float(self.price, self.energy), ENERGY_RATE_PRECISION)
 
     @property
     def original_energy_rate(self) -> float:
         """Dynamically calculate energy rate of original order."""
-        return round(self.original_price / self.energy, ENERGY_RATE_PRECISION)
+        return round(divide_to_float(self.original_price, self.energy), ENERGY_RATE_PRECISION)
 
     def update_price(self, price: float) -> None:
         """Update price member."""
@@ -270,7 +273,7 @@ class Offer(BaseBidOffer):
     @property
     def accumulated_grid_fees(self):
         """Return the accumulated grid fees alongside the path of the offer."""
-        return self.price - self.original_price
+        return subtract_to_float(self.price, self.original_price)
 
     @staticmethod
     def copy(offer: "Offer") -> "Offer":
@@ -355,7 +358,7 @@ class Bid(BaseBidOffer):
     @property
     def accumulated_grid_fees(self):
         """Return the accumulated grid fees alongside the path of the bid."""
-        return self.original_price - self.price
+        return subtract_to_float(self.original_price, self.price)
 
     def __eq__(self, other: "Bid") -> bool:
         return (
@@ -476,7 +479,7 @@ class Trade:
 
     def to_json_string(self) -> str:
         """Return json string of the representation."""
-        return json.dumps(self.serializable_dict())
+        return json.dumps(self.serializable_dict(), default=json_datetime_serializer)
 
     @classmethod
     def from_json(cls, trade_string) -> "Trade":
@@ -537,7 +540,7 @@ class Trade:
     @property
     def trade_rate(self):
         """Return the energy rate of the trade."""
-        return round(self.trade_price / self.traded_energy, DEFAULT_PRECISION)
+        return round(divide_to_float(self.trade_price, self.traded_energy), DEFAULT_PRECISION)
 
     def serializable_dict(self) -> Dict:
         """Return a json serializable representation of the class."""
@@ -718,7 +721,9 @@ class BidOfferMatch:
         """
         if "bid_requirement" in (self.matching_requirements or {}):
             if "price" in self.matching_requirements["bid_requirement"]:
-                return self.matching_requirements["bid_requirement"].get("price") / self.bid_energy
+                return divide_to_float(
+                    self.matching_requirements["bid_requirement"].get("price"), self.bid_energy
+                )
         return self.bid["energy_rate"]
 
 
