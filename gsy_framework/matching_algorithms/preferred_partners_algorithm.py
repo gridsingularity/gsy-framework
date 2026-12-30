@@ -18,10 +18,16 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 from collections import defaultdict
 from copy import deepcopy
+from decimal import Decimal
 from typing import Dict, List, Tuple, Optional
 
 from gsy_framework.constants_limits import FLOATING_POINT_TOLERANCE
 from gsy_framework.data_classes import BidOfferMatch, BaseBidOffer, Bid, Offer
+from gsy_framework.decimal_utils import (
+    decimal_precision_context,
+    divide_to_float,
+    to_decimal,
+)
 from gsy_framework.matching_algorithms import BaseMatchingAlgorithm
 from gsy_framework.matching_algorithms.requirements_validators import RequirementsSatisfiedChecker
 from gsy_framework.utils import sort_list_of_dicts_by_attribute
@@ -50,6 +56,7 @@ class PreferredPartnersMatchingAlgorithm(BaseMatchingAlgorithm):
     """
 
     @classmethod
+    @decimal_precision_context()
     def get_matches_recommendations(cls, matching_data: Dict) -> List:
         bid_offer_matches = []
         for market_id, time_slot_data in matching_data.items():
@@ -121,7 +128,7 @@ class PreferredPartnersMatchingAlgorithm(BaseMatchingAlgorithm):
     @classmethod
     def _get_required_energy_and_rate_from_order(
         cls, order: BaseBidOffer.serializable_dict, order_requirement: Dict
-    ) -> Tuple[float, float]:
+    ) -> Tuple[Decimal, float]:
         """Determine the energy and clearing rate based on an order + its requirement.
 
         A bid or offer can have energy and clearing rate attributes on both the instance
@@ -132,9 +139,11 @@ class PreferredPartnersMatchingAlgorithm(BaseMatchingAlgorithm):
             order: a serialized offer or bid structures
             order_requirement: specified requirement dictionary for the order
         """
-        order_required_energy = order_requirement.get("energy") or order["energy"]
+        order_required_energy = to_decimal(order_requirement.get("energy") or order["energy"])
         if "price" in order_requirement:
-            order_required_clearing_rate = order_requirement.get("price") / order_required_energy
+            order_required_clearing_rate = divide_to_float(
+                order_requirement.get("price"), order_required_energy
+            )
         else:
             order_required_clearing_rate = order["energy_rate"]
         return order_required_energy, order_required_clearing_rate
@@ -189,9 +198,9 @@ class PreferredPartnersMatchingAlgorithm(BaseMatchingAlgorithm):
         matches.
         """
         if bid["id"] not in available_order_energy:
-            available_order_energy[bid["id"]] = bid["energy"]
+            available_order_energy[bid["id"]] = to_decimal(bid["energy"])
         if offer["id"] not in available_order_energy:
-            available_order_energy[offer["id"]] = offer["energy"]
+            available_order_energy[offer["id"]] = to_decimal(offer["energy"])
         available_offer_energy = available_order_energy[offer["id"]]
         available_bid_energy = available_order_energy[bid["id"]]
 
@@ -242,7 +251,9 @@ class PreferredPartnersMatchingAlgorithm(BaseMatchingAlgorithm):
                 assert all(v >= -FLOATING_POINT_TOLERANCE for v in available_order_energy.values())
 
                 if bid_requirement.get("energy") is not None:
-                    bid_requirement["energy"] -= selected_energy
+                    bid_requirement["energy"] = float(
+                        to_decimal(bid_requirement["energy"]) - selected_energy
+                    )
                     assert bid_requirement["energy"] >= -FLOATING_POINT_TOLERANCE
 
                 return recommendation

@@ -17,6 +17,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 # pylint: disable=protected-access
+from decimal import Decimal
+from unittest.mock import patch
+
 import pytest
 
 from gsy_framework.data_classes import BidOfferMatch, TraderDetails
@@ -131,3 +134,36 @@ class TestPreferredPartnersMatchingAlgorithm:
             )
             is False
         )
+
+
+class TestPreferredPartnersEnergies:
+    """Test the energy calculations, which do not depend on the disabled requirements feature."""
+
+    @staticmethod
+    def _create_order(order_id: str, energy_rate: float, energy: float, **kwargs):
+        return {"id": order_id, "energy_rate": energy_rate, "energy": energy, **kwargs}
+
+    @patch.object(PreferredPartnersMatchingAlgorithm, "_can_order_be_matched", return_value=True)
+    def test_energies_are_subtracted_without_floating_point_errors(self, _can_be_matched_mock):
+        requirement = {"trading_partners": ["seller"], "energy": 0.3}
+        bid = self._create_order("bid", 30, 0.3, buyer={"uuid": "buyer"})
+        bid["requirements"] = [requirement]
+        offers = [
+            self._create_order(f"offer{i}", 10, energy, seller={"uuid": "seller"})
+            for i, energy in enumerate((0.1, 0.2))
+        ]
+        matches = PreferredPartnersMatchingAlgorithm.get_matches_recommendations(
+            {"market": {"2021-10-06T12:00": {"bids": [bid], "offers": offers}}}
+        )
+        # With floats the available bid energy after the first match is 0.19999999999999998, and
+        # the second offer is not matched.
+        assert sorted(match["selected_energy"] for match in matches) == [0.1, 0.2]
+        assert requirement["energy"] == 0
+        assert isinstance(requirement["energy"], float)
+
+    def test_required_rate_is_a_float(self):
+        energy, rate = PreferredPartnersMatchingAlgorithm._get_required_energy_and_rate_from_order(
+            order=self._create_order("bid", 30, 1), order_requirement={"energy": 0.1, "price": 0.3}
+        )
+        assert (energy, rate) == (Decimal("0.1"), 3.0)
+        assert isinstance(rate, float)

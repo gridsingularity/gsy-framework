@@ -1,3 +1,4 @@
+from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -138,3 +139,30 @@ class TestRequirementsValidator:
         RequirementsSatisfiedChecker.is_satisfied(offer, bid)
         # pylint: disable=no-member
         TradingPartnersRequirement.is_satisfied.assert_called_once()
+
+
+class TestRequirementsWithDecimals:
+    """Test that the energy and price requirements accept Decimal and float numbers."""
+
+    @staticmethod
+    @pytest.mark.parametrize("selected_energy, expected", [("0.3", True), ("0.30001", False)])
+    @pytest.mark.parametrize("number_type", [float, Decimal])
+    def test_selected_energy_requirement(offer, bid, number_type, selected_energy, expected):
+        assert (
+            SelectedEnergyRequirement.is_satisfied(
+                offer, bid, {"energy": 0.3}, selected_energy=number_type(selected_energy)
+            )
+            is expected
+        )
+
+    @staticmethod
+    @pytest.mark.parametrize("price, expected", [(0.3, True), (0.29999, False)])
+    @pytest.mark.parametrize("number_type", [float, Decimal])
+    def test_price_requirement(offer, bid, number_type, price, expected):
+        # As floats, 0.1 * 3 is 0.30000000000000004
+        assert (
+            PriceRequirement.is_satisfied(
+                offer, bid, {"price": price}, clearing_rate=3, selected_energy=number_type("0.1")
+            )
+            is expected
+        )

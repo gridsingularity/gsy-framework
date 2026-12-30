@@ -16,9 +16,11 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 # pylint: disable=too-many-arguments
 
 from abc import ABC, abstractmethod
+from decimal import Decimal
 from typing import Dict, Optional, Union
 
 from gsy_framework.data_classes import Offer, Bid
+from gsy_framework.decimal_utils import decimal_precision_context, to_decimal
 
 
 class Requirement(ABC):
@@ -99,13 +101,13 @@ class SelectedEnergyRequirement(Requirement):
     ) -> bool:
         bid_required_energy = requirement.get("energy")
         assert isinstance(
-            bid_required_energy, (int, float)
+            bid_required_energy, (int, float, Decimal)
         ), f"Invalid data type for energy {requirement}"
         assert isinstance(
-            selected_energy, (int, float)
+            selected_energy, (int, float, Decimal)
         ), f"Invalid data type for selected_energy {selected_energy}"
 
-        return bid_required_energy >= selected_energy
+        return to_decimal(bid_required_energy) >= to_decimal(selected_energy)
 
 
 class PriceRequirement(Requirement):
@@ -122,16 +124,18 @@ class PriceRequirement(Requirement):
     ) -> bool:
         bid_required_price = requirement.get("price")
         assert isinstance(
-            bid_required_price, (int, float)
+            bid_required_price, (int, float, Decimal)
         ), f"Invalid data type for price {requirement}"
         assert isinstance(
-            selected_energy, (int, float)
+            selected_energy, (int, float, Decimal)
         ), f"Invalid data type for selected_energy {selected_energy}"
         assert isinstance(
-            clearing_rate, (int, float)
+            clearing_rate, (int, float, Decimal)
         ), f"Invalid data type for clearing_rate {clearing_rate}"
         # bid_required_price >= price -> true
-        return bid_required_price >= selected_energy * clearing_rate
+        with decimal_precision_context():
+            price = to_decimal(selected_energy) * to_decimal(clearing_rate)
+        return to_decimal(bid_required_price) >= price
 
 
 # Supported offers/bids requirements
