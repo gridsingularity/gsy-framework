@@ -12,12 +12,15 @@ GNU Affero General Public License for more details.
 You should have received a copy of the GNU Affero General Public License
 along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
+
 # pylint: disable=too-many-arguments
 
 from abc import ABC, abstractmethod
+from decimal import Decimal
 from typing import Dict, Optional, Union
 
 from gsy_framework.data_classes import Offer, Bid
+from gsy_framework.decimal_utils import decimal_precision_context, to_decimal
 
 
 class Requirement(ABC):
@@ -26,9 +29,13 @@ class Requirement(ABC):
     @classmethod
     @abstractmethod
     def is_satisfied(
-            cls, offer: Offer, bid: Bid, requirement: Dict,
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None) -> bool:
+        cls,
+        offer: Offer,
+        bid: Bid,
+        requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         """Check whether a requirement is satisfied."""
 
 
@@ -36,17 +43,24 @@ class TradingPartnersRequirement(Requirement):
     """Check if trading_partners requirement is satisfied for both bid and offer."""
 
     @classmethod
-    def is_satisfied(cls, offer: Offer, bid: Bid, requirement: Dict,
-                     clearing_rate: Optional[float] = None,
-                     selected_energy: Optional[float] = None) -> bool:
+    def is_satisfied(
+        cls,
+        offer: Offer,
+        bid: Bid,
+        requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         trading_partners = requirement.get("trading_partners", [])
-        assert isinstance(trading_partners, list),\
-            f"Invalid data type for trading partner {requirement}"
+        assert isinstance(
+            trading_partners, list
+        ), f"Invalid data type for trading partner {requirement}"
         if trading_partners and not (
-                bid.buyer.uuid in trading_partners or
-                bid.buyer.origin_uuid in trading_partners or
-                offer.seller.uuid in trading_partners or
-                offer.seller.origin_uuid in trading_partners):
+            bid.buyer.uuid in trading_partners
+            or bid.buyer.origin_uuid in trading_partners
+            or offer.seller.uuid in trading_partners
+            or offer.seller.origin_uuid in trading_partners
+        ):
             return False
         return True
 
@@ -55,12 +69,18 @@ class EnergyTypeRequirement(Requirement):
     """Check if energy_type requirement of bid is satisfied."""
 
     @classmethod
-    def is_satisfied(cls, offer: Offer, bid: Bid, requirement: Dict,
-                     clearing_rate: Optional[float] = None,
-                     selected_energy: Optional[float] = None) -> bool:
+    def is_satisfied(
+        cls,
+        offer: Offer,
+        bid: Bid,
+        requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         bid_required_energy_types = requirement.get("energy_type")
-        assert isinstance(bid_required_energy_types, list), \
-            f"Invalid data type for energy_type {requirement}"
+        assert isinstance(
+            bid_required_energy_types, list
+        ), f"Invalid data type for energy_type {requirement}"
         offer_energy_type = (offer.attributes or {}).get("energy_type", None)
         if not bid_required_energy_types:
             return True
@@ -71,48 +91,63 @@ class SelectedEnergyRequirement(Requirement):
     """Check if energy (selected energy) requirement of bid is satisfied."""
 
     @classmethod
-    def is_satisfied(cls, offer: Offer, bid: Bid, requirement: Dict,
-                     clearing_rate: Optional[float] = None,
-                     selected_energy: Optional[float] = None) -> bool:
+    def is_satisfied(
+        cls,
+        offer: Offer,
+        bid: Bid,
+        requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         bid_required_energy = requirement.get("energy")
-        assert isinstance(bid_required_energy, (int, float)), \
-            f"Invalid data type for energy {requirement}"
-        assert isinstance(selected_energy, (int, float)), \
-            f"Invalid data type for selected_energy {selected_energy}"
+        assert isinstance(
+            bid_required_energy, (int, float, Decimal)
+        ), f"Invalid data type for energy {requirement}"
+        assert isinstance(
+            selected_energy, (int, float, Decimal)
+        ), f"Invalid data type for selected_energy {selected_energy}"
 
-        return bid_required_energy >= selected_energy
+        return to_decimal(bid_required_energy) >= to_decimal(selected_energy)
 
 
 class PriceRequirement(Requirement):
     """Check if price requirement of bid is satisfied."""
 
     @classmethod
-    def is_satisfied(cls, offer: Offer, bid: Bid, requirement: Dict,
-                     clearing_rate: Optional[float] = None,
-                     selected_energy: Optional[float] = None) -> bool:
+    def is_satisfied(
+        cls,
+        offer: Offer,
+        bid: Bid,
+        requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         bid_required_price = requirement.get("price")
-        assert isinstance(bid_required_price, (int, float)), \
-            f"Invalid data type for price {requirement}"
-        assert isinstance(selected_energy, (int, float)), \
-            f"Invalid data type for selected_energy {selected_energy}"
-        assert isinstance(clearing_rate, (int, float)), \
-            f"Invalid data type for clearing_rate {clearing_rate}"
+        assert isinstance(
+            bid_required_price, (int, float, Decimal)
+        ), f"Invalid data type for price {requirement}"
+        assert isinstance(
+            selected_energy, (int, float, Decimal)
+        ), f"Invalid data type for selected_energy {selected_energy}"
+        assert isinstance(
+            clearing_rate, (int, float, Decimal)
+        ), f"Invalid data type for clearing_rate {clearing_rate}"
         # bid_required_price >= price -> true
-        return bid_required_price >= selected_energy * clearing_rate
+        with decimal_precision_context():
+            price = to_decimal(selected_energy) * to_decimal(clearing_rate)
+        return to_decimal(bid_required_price) >= price
 
 
 # Supported offers/bids requirements
 # To add a new requirement create a class extending the Requirement abstract class and add it below
 
-SUPPORTED_OFFER_REQUIREMENTS = {
-    "trading_partners": TradingPartnersRequirement
-}
+SUPPORTED_OFFER_REQUIREMENTS = {"trading_partners": TradingPartnersRequirement}
 
 SUPPORTED_BID_REQUIREMENTS = {
     "trading_partners": TradingPartnersRequirement,
     "energy_type": EnergyTypeRequirement,
     "energy": SelectedEnergyRequirement,
-    "price": PriceRequirement
+    "price": PriceRequirement,
 }
 
 
@@ -121,10 +156,12 @@ class RequirementsSatisfiedChecker:
 
     @classmethod
     def is_satisfied(
-            cls, offer: Union[Offer, Offer.serializable_dict],
-            bid: Union[Bid, Bid.serializable_dict],
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None) -> bool:
+        cls,
+        offer: Union[Offer, Offer.serializable_dict],
+        bid: Union[Bid, Bid.serializable_dict],
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ) -> bool:
         """Check whether at least 1 offer and 1 bid requirement are satisfied."""
 
         offer = Offer.from_dict(offer) if isinstance(offer, dict) else offer
@@ -132,14 +169,16 @@ class RequirementsSatisfiedChecker:
 
         if offer.requirements:
             offer_requirements_satisfied = cls.are_offer_requirements_satisfied(
-                offer, bid, clearing_rate, selected_energy)
+                offer, bid, clearing_rate, selected_energy
+            )
         else:
             # If the concerned offer has no requirements, consider it as satisfied.
             offer_requirements_satisfied = True
 
         if bid.requirements:
             bid_requirements_satisfied = cls.are_bid_requirements_satisfied(
-                offer, bid, clearing_rate, selected_energy)
+                offer, bid, clearing_rate, selected_energy
+            )
         else:
             # If the concerned bid has no requirements, consider it as satisfied.
             bid_requirements_satisfied = True
@@ -148,58 +187,76 @@ class RequirementsSatisfiedChecker:
 
     @staticmethod
     def is_offer_requirement_satisfied(
-            offer: Union[Offer, Offer.serializable_dict],
-            bid: Union[Bid, Bid.serializable_dict],
-            offer_requirement: Dict,
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None):
+        offer: Union[Offer, Offer.serializable_dict],
+        bid: Union[Bid, Bid.serializable_dict],
+        offer_requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ):
         """Check whether an offer requirement is satisfied."""
         offer = Offer.from_dict(offer) if isinstance(offer, dict) else offer
         bid = Bid.from_dict(bid) if isinstance(bid, dict) else bid
-        return all(key in SUPPORTED_OFFER_REQUIREMENTS
-                   and SUPPORTED_OFFER_REQUIREMENTS[key].is_satisfied(
-                    offer, bid, offer_requirement, clearing_rate, selected_energy)
-                   for key in offer_requirement)
+        return all(
+            key in SUPPORTED_OFFER_REQUIREMENTS
+            and SUPPORTED_OFFER_REQUIREMENTS[key].is_satisfied(
+                offer, bid, offer_requirement, clearing_rate, selected_energy
+            )
+            for key in offer_requirement
+        )
 
     @staticmethod
     def is_bid_requirement_satisfied(
-            offer: Union[Offer, Offer.serializable_dict],
-            bid: Union[Bid, Bid.serializable_dict],
-            bid_requirement: Dict,
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None):
+        offer: Union[Offer, Offer.serializable_dict],
+        bid: Union[Bid, Bid.serializable_dict],
+        bid_requirement: Dict,
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ):
         """Check whether a bid requirement is satisfied."""
         offer = Offer.from_dict(offer) if isinstance(offer, dict) else offer
         bid = Bid.from_dict(bid) if isinstance(bid, dict) else bid
-        return all(key in SUPPORTED_BID_REQUIREMENTS
-                   and SUPPORTED_BID_REQUIREMENTS[key].is_satisfied(
-                    offer, bid, bid_requirement, clearing_rate, selected_energy)
-                   for key in bid_requirement)
+        return all(
+            key in SUPPORTED_BID_REQUIREMENTS
+            and SUPPORTED_BID_REQUIREMENTS[key].is_satisfied(
+                offer, bid, bid_requirement, clearing_rate, selected_energy
+            )
+            for key in bid_requirement
+        )
 
     @classmethod
     def are_offer_requirements_satisfied(
-            cls, offer: Union[Offer, Offer.serializable_dict],
-            bid: Union[Bid, Bid.serializable_dict],
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None):
+        cls,
+        offer: Union[Offer, Offer.serializable_dict],
+        bid: Union[Bid, Bid.serializable_dict],
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ):
         """Check whether at least 1 offer requirement is satisfied."""
         offer = Offer.from_dict(offer) if isinstance(offer, dict) else offer
         bid = Bid.from_dict(bid) if isinstance(bid, dict) else bid
 
-        return any(cls.is_offer_requirement_satisfied(
-            offer, bid, offer_requirement, clearing_rate, selected_energy
-        ) for offer_requirement in offer.requirements)
+        return any(
+            cls.is_offer_requirement_satisfied(
+                offer, bid, offer_requirement, clearing_rate, selected_energy
+            )
+            for offer_requirement in offer.requirements
+        )
 
     @classmethod
     def are_bid_requirements_satisfied(
-            cls, offer: Union[Offer, Offer.serializable_dict],
-            bid: Union[Bid, Bid.serializable_dict],
-            clearing_rate: Optional[float] = None,
-            selected_energy: Optional[float] = None):
+        cls,
+        offer: Union[Offer, Offer.serializable_dict],
+        bid: Union[Bid, Bid.serializable_dict],
+        clearing_rate: Optional[float] = None,
+        selected_energy: Optional[float] = None,
+    ):
         """Check whether at least 1 bid requirement is satisfied."""
         offer = Offer.from_dict(offer) if isinstance(offer, dict) else offer
         bid = Bid.from_dict(bid) if isinstance(bid, dict) else bid
 
-        return any(cls.is_bid_requirement_satisfied(
-            offer, bid, bid_requirement, clearing_rate, selected_energy
-        ) for bid_requirement in bid.requirements)
+        return any(
+            cls.is_bid_requirement_satisfied(
+                offer, bid, bid_requirement, clearing_rate, selected_energy
+            )
+            for bid_requirement in bid.requirements
+        )

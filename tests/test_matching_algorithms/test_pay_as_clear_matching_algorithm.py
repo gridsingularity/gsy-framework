@@ -17,6 +17,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 """
 
 from collections import namedtuple
+from decimal import Decimal, localcontext
 from typing import List, Dict
 from uuid import uuid4
 
@@ -344,3 +345,66 @@ class TestPayAsClearMatchingAlgorithm:
             },
         ]
         assert trades == expected_trades
+
+    @staticmethod
+    def _create_matching_data(bids: List, offers: List) -> Dict:
+        """Create matching data from lists of (energy_rate, energy) tuples."""
+        return {
+            "market": {
+                "2021-10-06T12:00": {
+                    "bids": [
+                        {"id": f"bid{i}", "buyer": f"B{i}", "energy_rate": rate, "energy": energy}
+                        for i, (rate, energy) in enumerate(bids)
+                    ],
+                    "offers": [
+                        {
+                            "id": f"offer{i}",
+                            "seller": f"S{i}",
+                            "energy_rate": rate,
+                            "energy": energy,
+                        }
+                        for i, (rate, energy) in enumerate(offers)
+                    ],
+                    "current_time": "2021-10-06T11:45",
+                }
+            }
+        }
+
+    @pytest.mark.parametrize(
+        "bid_energies, offer_energy",
+        [
+            ((0.1, 0.2), 0.3),
+            ((Decimal("0.1"), 0.2), 0.3),
+            ((0.1, 0.2), Decimal("0.3")),
+        ],
+    )
+    def test_energy_is_accumulated_without_floating_point_errors(self, bid_energies, offer_energy):
+        # The sum of the bids as floats is 0.30000000000000004, which exceeds the offer energy and
+        # would set the clearing rate to 30 instead of 20.
+        data = self._create_matching_data(
+            bids=[(30, bid_energies[0]), (20, bid_energies[1])], offers=[(10, offer_energy)]
+        )
+        matches = PayAsClearMatchingAlgorithm().get_matches_recommendations(data)
+        assert [match["selected_energy"] for match in matches] == [0.1, 0.2]
+        assert all(match["trade_rate"] == 20 for match in matches)
+
+    def test_matches_and_clearing_state_contain_only_floats(self):
+        data = self._create_matching_data(bids=[(30, 0.1), (20, 0.2)], offers=[(10, 0.3)])
+        algorithm = PayAsClearMatchingAlgorithm()
+        matches = algorithm.get_matches_recommendations(data)
+        state = algorithm.state
+        energies = [match["selected_energy"] for match in matches]
+        for curve in (state.cumulative_bids, state.cumulative_offers):
+            energies.extend(curve["market"]["2021-10-06T11:45"].values())
+        energies.append(state.clearing["market"]["2021-10-06T11:45"].energy)
+        assert all(isinstance(energy, float) for energy in energies)
+
+    def test_matches_do_not_depend_on_the_decimal_precision_of_the_caller(self):
+        data = self._create_matching_data(
+            bids=[(30, 1.2345678), (20, 1.1111111)], offers=[(10, 2.3456789)]
+        )
+        for precision in (4, 12, 28):
+            with localcontext() as context:
+                context.prec = precision
+                matches = PayAsClearMatchingAlgorithm().get_matches_recommendations(data)
+            assert [match["selected_energy"] for match in matches] == [1.2345678, 1.1111111]

@@ -1,8 +1,8 @@
-from decimal import Decimal
 from typing import Dict, List, Optional
 
 from gsy_framework.constants_limits import FLOATING_POINT_TOLERANCE
 from gsy_framework.data_classes import BidOfferMatch
+from gsy_framework.decimal_utils import decimal_precision_context, to_decimal
 from gsy_framework.matching_algorithms import BaseMatchingAlgorithm
 from gsy_framework.utils import sort_list_of_dicts_by_attribute
 
@@ -29,13 +29,13 @@ class PayAsBidMatchingAlgorithm(BaseMatchingAlgorithm):
             return None
 
         if bid["id"] not in available_order_energy:
-            available_order_energy[bid["id"]] = Decimal(bid["energy"])
+            available_order_energy[bid["id"]] = to_decimal(bid["energy"])
         if offer["id"] not in available_order_energy:
-            available_order_energy[offer["id"]] = Decimal(offer["energy"])
+            available_order_energy[offer["id"]] = to_decimal(offer["energy"])
         offer_energy = available_order_energy[offer["id"]]
         bid_energy = available_order_energy[bid["id"]]
 
-        selected_energy = Decimal(min(offer_energy, bid_energy))
+        selected_energy = min(offer_energy, bid_energy)
         if selected_energy <= FLOATING_POINT_TOLERANCE:
             return None
 
@@ -86,6 +86,7 @@ class PayAsBidMatchingAlgorithm(BaseMatchingAlgorithm):
         return bid_offer_matches
 
     @classmethod
+    @decimal_precision_context()
     def get_matches_recommendations(cls, matching_data: Dict) -> List:
         bid_offer_matches = []
         for market_id, time_slot_data in matching_data.items():
